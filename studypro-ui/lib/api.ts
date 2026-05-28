@@ -9,7 +9,7 @@ export async function fetchWithTimeout(
   const timeout = setTimeout(() => controller.abort(), timeoutMs)
 
   try {
-    return await fetchWithTimeout(input, {
+    return await fetch(input, {
       ...init,
       signal: init.signal ?? controller.signal,
     })
