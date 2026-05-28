@@ -23,18 +23,9 @@ export default function Page() {
       title="Treine questões do ENEM com foco no que você precisa melhorar"
       description="Questões são uma forma eficiente de praticar recuperação ativa e perceber quais conteúdos realmente foram assimilados."
       sections={[
-              {
-                      "title": "Prática ativa",
-                      "content": "Ao responder questões, o estudante precisa recuperar informações, interpretar dados e aplicar conceitos, o que fortalece a aprendizagem."
-              },
-              {
-                      "title": "Identificação de erros",
-                      "content": "Os erros mostram onde a revisão deve ser concentrada. Isso evita estudar tudo novamente sem critério."
-              },
-              {
-                      "title": "Treino rápido",
-                      "content": "O modo treino permite praticar questões de forma objetiva, mantendo constância e criando rotina de estudo."
-              }
+        { title: "Prática ativa", content: "Ao responder questões, o estudante precisa recuperar informações, interpretar dados e aplicar conceitos, o que fortalece a aprendizagem." },
+        { title: "Identificação de erros", content: "Os erros mostram onde a revisão deve ser concentrada. Isso evita estudar tudo novamente sem critério." },
+        { title: "Treino rápido", content: "O modo treino permite praticar questões de forma objetiva, mantendo constância e criando rotina de estudo." }
       ]}
     />
   )

@@ -23,18 +23,9 @@ export default function Page() {
       title="Estude para o ENEM com prática, correção e direção"
       description="O MinhAprovação é uma plataforma de estudos para ENEM criada para ajudar estudantes a praticarem mais, entenderem seus erros e acompanharem a evolução com dados reais."
       sections={[
-              {
-                      "title": "Por que estudar com questões?",
-                      "content": "Resolver questões ajuda o estudante a identificar lacunas, testar conhecimentos e perceber quais temas precisam de revisão. A prática direcionada torna o estudo mais objetivo e reduz a sensação de estudar sem saber o que melhorar."
-              },
-              {
-                      "title": "Como a IA ajuda na correção?",
-                      "content": "A correção inteligente auxilia na explicação dos erros e mostra caminhos de revisão. A proposta é transformar cada erro em uma indicação clara do que precisa ser estudado com mais atenção."
-              },
-              {
-                      "title": "O que o MinhAprovação oferece?",
-                      "content": "A plataforma reúne provas, simulados, modo treino, acompanhamento de desempenho, créditos gratuitos diários e recursos de IA para apoiar a rotina de estudos para o ENEM."
-              }
+        { title: "Por que estudar com questões?", content: "Resolver questões ajuda o estudante a identificar lacunas, testar conhecimentos e perceber quais temas precisam de revisão. A prática direcionada torna o estudo mais objetivo e reduz a sensação de estudar sem saber o que melhorar." },
+        { title: "Como a IA ajuda na correção?", content: "A correção inteligente auxilia na explicação dos erros e mostra caminhos de revisão. A proposta é transformar cada erro em uma indicação clara do que precisa ser estudado com mais atenção." },
+        { title: "O que o MinhAprovação oferece?", content: "A plataforma reúne provas, simulados, modo treino, acompanhamento de desempenho, créditos gratuitos diários e recursos de IA para apoiar a rotina de estudos para o ENEM." }
       ]}
     />
   )
