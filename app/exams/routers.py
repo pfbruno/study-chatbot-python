@@ -16,7 +16,6 @@ from app.exams.service import (
     get_exam_details_by_source_year,
     get_exam_latest_attempt,
     get_user_exam_analytics,
-    import_enem_year,
     list_exams,
     submit_exam_sheet,
     submit_exam_sheet_by_source_year,
@@ -35,17 +34,6 @@ def _current_user_optional(authorization: str | None) -> dict | None:
         return None
 
     return get_user_by_token(token)
-
-
-@router.post("/admin/import/enem/{year}")
-def import_enem(year: int) -> dict:
-    try:
-        return {
-            "message": "Importação ENEM concluída.",
-            "exam": import_enem_year(year),
-        }
-    except Exception as exc:  # noqa: BLE001
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @router.get("/exams")

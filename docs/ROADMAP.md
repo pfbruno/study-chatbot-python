@@ -35,7 +35,8 @@ Branch de trabalho: refactor/minhaprovacao-2.0.
   - P2: metadados e páginas promovem IA e planos; revisar sitemap, canonicals e redirecionamentos.
 - [ ] Inventariar demais endpoints e autorização global, dependências e dados.
 - [ ] Confirmar projeto e branch de produção no Vercel/Render, estado do banco, backups e variáveis (sem expor segredos).
-- [ ] Definir e testar correções de segurança reversíveis.
+- [x] Implementar bloqueio dos três endpoints legados e testar o roteador isolado.
+- [ ] Validar a integração dos bloqueios na aplicação completa e revisar demais rotas.
 - [ ] Executar baseline de testes/build em ambiente isolado. Nenhum teste executado nesta auditoria inicial.
 
 ## Fases e critérios de saída
@@ -52,5 +53,11 @@ Branch de trabalho: refactor/minhaprovacao-2.0.
 ## Regras de trabalho
 Commits pequenos na branch de refatoração, sem merge em main ou deploy de produção sem autorização. Não excluir dados nem cancelar pagamentos externos. Não expor segredos. Registrar resultados efetivos de testes, bloqueios e decisões. Não executar testes de carga em produção sem aprovação. Não contratar serviços pagos.
 
+## Fase 1.2 — Bloqueio de endpoints legados
+- PATCH /billing/plan, GET /history e POST /v2/admin/import/enem/{year} passam a retornar HTTP 410 pelo roteador app/legacy_routes.py.
+- Handlers originais removidos da API ativa; importação ENEM permanece disponível via app.exams.jobs.import_enem. Webhooks e registros comerciais preservados.
+- Testes isolados executados localmente: python -m unittest discover -s tests -v, 4 aprovados. Necessário instalar httpx no ambiente de testes. Não foram executados testes da aplicação completa, pois faltam dependências e acesso ao banco.
+- Nenhuma alteração em produção. Verificar eventuais clientes das rotas legadas antes de publicar.
+
 ## Próxima ação
-Revisar recuperação do PostgreSQL e proteger endpoints de risco em alterações testáveis; confirmar ambiente antes de migrações. Não pressupor que o banco antigo está perdido.
+Verificar recuperação do PostgreSQL, confirmar ambiente de hospedagem e executar baseline integrado antes de migrações. Não pressupor que o banco antigo está perdido.

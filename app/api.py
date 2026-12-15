@@ -44,7 +44,6 @@ from app.database import (
     get_hook_daily_goal,
     get_hook_recent_events,
     get_hook_streak_stats,
-    get_recent_interactions,
     get_simulation_analytics_v2,
     get_user_auth_by_email,
     get_user_by_id,
@@ -76,6 +75,7 @@ from app.exams.service import (
     get_user_exam_analytics,
 )
 from app.mercado_pago_router import router as mercado_pago_router
+from app.legacy_routes import router as legacy_routes_router
 from app.observability import timing_middleware
 from app.question_bank import get_question_bank_metadata
 from app.recommendations.routers import router as recommendations_v2_router
@@ -85,7 +85,6 @@ FREE_DAILY_SIMULATION_LIMIT = 3
 GUEST_DAILY_SIMULATION_LIMIT = 1
 AUTH_TOKEN_TTL_DAYS = 30
 EMAIL_VERIFICATION_TOKEN_TTL_HOURS = 48
-ALLOWED_PLANS = {"free", "pro"}
 
 STRIPE_SECRET_KEY = os.getenv("STRIPE_SECRET_KEY", "").strip()
 STRIPE_PRICE_ID = os.getenv("STRIPE_PRICE_ID", "").strip()
@@ -138,6 +137,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.include_router(legacy_routes_router)
 app.include_router(exams_v2_router, prefix="/v2")
 app.include_router(recommendations_v2_router)
 app.include_router(simulation_library_router)
@@ -244,10 +244,6 @@ class LoginRequest(BaseModel):
     @classmethod
     def normalize_email(cls, value: EmailStr) -> str:
         return str(value).strip().lower()
-
-
-class PlanUpdateRequest(BaseModel):
-    plan: Literal["free", "pro"]
 
 
 class CheckoutSessionRequest(BaseModel):
@@ -1036,34 +1032,6 @@ def get_dashboard(authorization: str | None = Header(default=None)) -> dict:
     return _build_dashboard_payload(user)
 
 
-@app.patch("/billing/plan", tags=["billing"])
-def update_plan(
-    payload: PlanUpdateRequest,
-    authorization: str | None = Header(default=None),
-) -> dict:
-    user = _get_current_user_or_401(authorization)
-
-    if payload.plan not in ALLOWED_PLANS:
-        raise HTTPException(status_code=400, detail="Plano inválido.")
-
-    subscription_status = "active" if payload.plan == "pro" else "inactive"
-    updated_user = update_user_plan(
-        user["id"],
-        payload.plan,
-        subscription_status=subscription_status,
-        current_period_end=None,
-    )
-    if not updated_user:
-        raise HTTPException(status_code=404, detail="Usuário não encontrado.")
-
-    return {
-        "message": "Plano atualizado com sucesso.",
-        "user": _serialize_user(updated_user),
-        "usage": _build_plan_status_for_user(updated_user),
-        "entitlements": _build_entitlements_for_user(updated_user),
-    }
-
-
 @app.get("/billing/status", tags=["billing"])
 def get_billing_status(authorization: str | None = Header(default=None)) -> dict:
     user = _get_current_user_or_401(authorization)
@@ -1260,21 +1228,6 @@ def stats() -> dict:
         "questions_by_category": questions_by_category(),
         "most_frequent_category": most_frequent_category(),
     }
-
-
-@app.get("/history", tags=["analytics"])
-def history() -> list[dict]:
-    rows = get_recent_interactions(limit=20)
-    return [
-        {
-            "id": row[0],
-            "question": row[1],
-            "category": row[2],
-            "response": row[3],
-            "created_at": row[4],
-        }
-        for row in rows
-    ]
 
 
 @app.get("/exams", tags=["exams"])
