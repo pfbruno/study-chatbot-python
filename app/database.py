@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import os
 from contextlib import closing
 from datetime import UTC, datetime
 from typing import Any
@@ -9,9 +8,7 @@ from urllib.parse import urlparse
 import psycopg
 from psycopg.rows import dict_row
 
-DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
-if not DATABASE_URL:
-    raise RuntimeError("DATABASE_URL não configurada. Configure a URL interna do PostgreSQL no Render.")
+from app.db_config import database_url
 
 USER_PUBLIC_FIELDS = """
 id,
@@ -64,7 +61,7 @@ STRIPE_USER_COLUMNS: dict[str, str] = {
 
 def connect() -> psycopg.Connection:
     return psycopg.connect(
-        DATABASE_URL,
+        database_url(),
         row_factory=dict_row,
         connect_timeout=15,
         application_name="studypro-api",
@@ -80,7 +77,7 @@ def _row_to_dict(row: dict | None) -> dict | None:
 
 
 def get_db_path() -> str:
-    parsed = urlparse(DATABASE_URL)
+    parsed = urlparse(database_url())
     host = parsed.hostname or "unknown-host"
     db_name = parsed.path.lstrip("/") or "unknown-db"
     return f"postgresql://{host}/{db_name}"

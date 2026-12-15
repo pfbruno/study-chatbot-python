@@ -61,3 +61,11 @@ Commits pequenos na branch de refatoração, sem merge em main ou deploy de prod
 
 ## Próxima ação
 Verificar recuperação do PostgreSQL, confirmar ambiente de hospedagem e executar baseline integrado antes de migrações. Não pressupor que o banco antigo está perdido.
+
+## Fase 1.3/1.4 — Banco e persistência
+- Neon minhaprovacao: PostgreSQL 18, Oregon, neondb. Branch development criada; production preservada.
+- Baseline SQL 0001 versionada e aplicada na branch development: 49 instruções, 20 tabelas verificadas. Nenhum dado antigo recuperado.
+- Configuração de banco centralizada; uso recomendado de endpoint pooled para tráfego e direto para migrações.
+- Migrador transacional versionado com checksum e lock criado; 12 testes unitários locais com mocks aprovados.
+- Pendente: executar migrador Python com psycopg e URL direta em ambiente de desenvolvimento; validar integração e só então substituir DDL de startup. Não se alterou start.sh nem produção.
+- Pendente: conectar backend isolado ao Neon e confirmar possibilidade de recuperação de dados antigos.
