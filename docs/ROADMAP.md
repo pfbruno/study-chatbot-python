@@ -1,0 +1,56 @@
+# MinhaProvação 2.0 — Roadmap
+
+Status: Fase 1 em andamento — 2026-12-15.
+Base preservada: main, commit 645f3f186a953201cc3e0b70201983206e0691b4.
+Branch de trabalho: refactor/minhaprovacao-2.0.
+
+## Diretrizes
+- Produto educacional inicialmente gratuito, sem landing comercial, créditos, paywalls, checkout ou IA obrigatória.
+- Visitantes estudam sem conta; contas opcionais persistem histórico e desempenho.
+- Monetização futura modular, somente com autorização; preservar registros e obrigações existentes.
+- Monólito modular Next.js/TypeScript + FastAPI + PostgreSQL, sem reestruturação cosmética. Manter studypro-ui/ e app/ como raízes oficiais.
+- Catálogo genérico de provas, questões e gabaritos validados, importação idempotente, conteúdo com direitos de uso verificados.
+- Banco normalizado, armazenamento de arquivos separado, pool de conexões, índices, paginação, cache público, backend preparado para múltiplas instâncias.
+- Metas de 1 mil, 10 mil e 100 mil cadastros; capacidade simultânea deve ser medida, não presumida.
+- Infraestrutura de menor custo possível, respeitando termos comerciais; nenhuma contratação, publicação ou alteração destrutiva sem autorização.
+- Painel administrativo protegido, métricas cadastrais/educacionais, analytics de tráfego, monitoramento de recursos, privacidade e LGPD.
+
+## Auditoria inicial (inspeção estática, não validação em produção)
+- [x] Confirmar branch principal e criar branch isolada.
+- [x] Inventariar árvore Git (636 arquivos no commit base).
+- [x] Identificar raízes oficiais segundo README.md e docs/REPOSITORY_ARCHITECTURE.md; configuração real do deploy ainda não verificada.
+- [x] Confirmar start.sh: uvicorn app.api:app; render.yaml usa /health.
+- [x] Identificar bloqueios iniciais:
+  - P0: app/exams/routers.py expõe POST /v2/admin/import/enem/{year} sem autenticação explícita no handler; verificar controles externos e proteger antes de publicar.
+  - P0: app/api.py PATCH /billing/plan permite ao usuário autenticado definir o próprio plano e status; investigar e bloquear alteração de benefício por cliente.
+  - P0: app/api.py GET /history expõe interações recentes sem autorização no handler; verificar conteúdo e bloquear acesso indevido.
+  - P0: app/database.py exige DATABASE_URL na importação; startup cria tabelas e falha se conexão indisponível. Estado real do banco e possibilidade de recuperação ainda desconhecidos.
+  - P1: créditos/planos nos fluxos educacionais; app/api.py importa Stripe, chat e Mercado Pago diretamente.
+  - P1: studypro-ui/app/dashboard/layout.tsx exige token e redireciona visitante; valida sessão a cada 60 segundos e em foco/navegação.
+  - P1: next.config.mjs ignora erros de TypeScript.
+  - P1: DDL no startup; ausência de migrações versionadas identificadas na árvore.
+  - P2: app/api.py contém 1835 linhas, rotas legadas e v2; dividir incrementalmente preservando contratos.
+  - P2: README ainda descreve SQLite; código usa psycopg.
+  - P2: GA já incluído no layout raiz; verificar consentimento, configuração e coleta. Middleware de timing existente pode ser reaproveitado.
+  - P2: metadados e páginas promovem IA e planos; revisar sitemap, canonicals e redirecionamentos.
+- [ ] Inventariar demais endpoints e autorização global, dependências e dados.
+- [ ] Confirmar projeto e branch de produção no Vercel/Render, estado do banco, backups e variáveis (sem expor segredos).
+- [ ] Definir e testar correções de segurança reversíveis.
+- [ ] Executar baseline de testes/build em ambiente isolado. Nenhum teste executado nesta auditoria inicial.
+
+## Fases e critérios de saída
+1. Auditoria e recuperação: inventário e riscos, ambiente isolado, backup recuperável ou perda documentada, banco e API validados, testes básicos.
+2. Fundação: configuração central, contratos estáveis, módulos coesos, migrações versionadas e CI; testes de regressão.
+3. Simplificação: acesso público, sem IA/pagamentos/limites comerciais, navegação direta, metadados coerentes; testar visitante e conta.
+4. Educação: catálogo dinâmico, importação validada, correção determinística, simulados, histórico e desempenho; validar integridade e direitos de conteúdo.
+5. Administração: autorização backend, indicadores de cadastro/atividade, GA/Search Console quando adequado, métricas e alertas; testar acesso negado para não administradores.
+6. Escalabilidade: índices, pooling, paginação, cache e arquivos externos; medir latência p95/p99, erros, RPS e saturação em homologação. Alertas configuráveis em 60/75/90% de capacidade.
+7. Segurança e homologação: LGPD, proteção de sessões, revisão de permissões, testes unitários/integração/E2E, acessibilidade e restauração.
+8. Publicação: aprovação explícita, rollback, acompanhamento de crescimento e custos.
+9. Monetização futura: somente após decisão do responsável; módulos independentes, termos dos provedores, direitos de conteúdo e privacidade revisados.
+
+## Regras de trabalho
+Commits pequenos na branch de refatoração, sem merge em main ou deploy de produção sem autorização. Não excluir dados nem cancelar pagamentos externos. Não expor segredos. Registrar resultados efetivos de testes, bloqueios e decisões. Não executar testes de carga em produção sem aprovação. Não contratar serviços pagos.
+
+## Próxima ação
+Revisar recuperação do PostgreSQL e proteger endpoints de risco em alterações testáveis; confirmar ambiente antes de migrações. Não pressupor que o banco antigo está perdido.
