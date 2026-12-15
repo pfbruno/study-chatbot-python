@@ -76,3 +76,9 @@ Verificar recuperação do PostgreSQL, confirmar ambiente de hospedagem e execut
 - Configurado workflow Backend integration para executar testes em PostgreSQL 18 isolado, sem segredos reais nem deploy.
 - Ambiente local sem acesso de rede ao GitHub/PostgreSQL e sem psycopg/stripe. 16 testes unitários anteriores reexecutados com sucesso; integração depende da execução do workflow, resultado ainda não confirmado.
 - Render de produção permanece em main; preparar serviço de homologação com URLs Neon development após validação da CI.
+
+## Fase 1.6 — CI validada
+- GitHub Actions: execução 49678111879, commit 525eda8f7672b0997daf0c973a0b92225c686155, conclusão success.
+- Etapas confirmadas: PostgreSQL 18 descartável, dependências, compilação, migração inicial, segunda execução idempotente e testes do backend (incluindo fluxo de autenticação com e-mails simulados).
+- A CI não testa a conexão real Render–Neon nem entrega real de e-mails; ambos permanecem pendentes.
+- Homologação: criar serviço separado no Render, branch de código refactor/minhaprovacao-2.0 e banco Neon development. Não alterar produção. Ver docs/STAGING.md.
