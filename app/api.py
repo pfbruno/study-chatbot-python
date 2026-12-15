@@ -857,6 +857,20 @@ def read_root() -> dict:
 def healthcheck() -> dict:
     return {"status": "ok"}
 
+@app.get("/ready", tags=["health"])
+def readiness() -> dict:
+    """Verify database access without exposing connection details."""
+    try:
+        with closing(connect()) as conn:
+            with conn.cursor() as cursor:
+                cursor.execute("SELECT 1")
+                cursor.fetchone()
+    except Exception:
+        LOGGER.warning("readiness.database_unavailable")
+        raise HTTPException(status_code=503, detail="Banco de dados indisponível.") from None
+    return {"status": "ready"}
+
+
 
 @app.post("/auth/register", tags=["auth"])
 def register(payload: RegisterRequest, background_tasks: BackgroundTasks) -> dict:

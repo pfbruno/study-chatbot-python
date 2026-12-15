@@ -69,3 +69,10 @@ Verificar recuperação do PostgreSQL, confirmar ambiente de hospedagem e execut
 - Migrador transacional versionado com checksum e lock criado; 12 testes unitários locais com mocks aprovados.
 - Pendente: executar migrador Python com psycopg e URL direta em ambiente de desenvolvimento; validar integração e só então substituir DDL de startup. Não se alterou start.sh nem produção.
 - Pendente: conectar backend isolado ao Neon e confirmar possibilidade de recuperação de dados antigos.
+
+## Fase 1.5 — Validação integrada do backend
+- Adicionado GET /ready (consulta SQL de disponibilidade, HTTP 503 em falha, sem detalhes de credenciais). /health permanece liveness.
+- Criados testes de integração com PostgreSQL descartável: migrações, cadastro, verificação simulada de e-mail, login, perfil, logout e bloqueios legados.
+- Configurado workflow Backend integration para executar testes em PostgreSQL 18 isolado, sem segredos reais nem deploy.
+- Ambiente local sem acesso de rede ao GitHub/PostgreSQL e sem psycopg/stripe. 16 testes unitários anteriores reexecutados com sucesso; integração depende da execução do workflow, resultado ainda não confirmado.
+- Render de produção permanece em main; preparar serviço de homologação com URLs Neon development após validação da CI.

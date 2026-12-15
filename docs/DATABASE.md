@@ -23,3 +23,6 @@ A inicialização legada ainda executa DDL. Não foi removida nesta etapa: prime
 python -m unittest discover -s tests -p "test_db_foundation.py" -v
 ```
 12 testes unitários passaram localmente, com conexões simuladas. O migrador completo contra PostgreSQL e os fluxos da API continuam pendentes.
+
+## Integração contínua e readiness
+O workflow Backend integration usa PostgreSQL 18 descartável, sem credenciais de produção. Executa o migrador duas vezes e testa a aplicação completa. Os testes de integração exigem RUN_DB_INTEGRATION=1 e banco local minhaprovacao_test, não utilizam e-mails reais. GET /health verifica o processo; GET /ready verifica conexão SQL e retorna 503 se indisponível. A estrutura de produção permanece inalterada.
