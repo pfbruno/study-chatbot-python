@@ -82,3 +82,10 @@ Verificar recuperação do PostgreSQL, confirmar ambiente de hospedagem e execut
 - Etapas confirmadas: PostgreSQL 18 descartável, dependências, compilação, migração inicial, segunda execução idempotente e testes do backend (incluindo fluxo de autenticação com e-mails simulados).
 - A CI não testa a conexão real Render–Neon nem entrega real de e-mails; ambos permanecem pendentes.
 - Homologação: criar serviço separado no Render, branch de código refactor/minhaprovacao-2.0 e banco Neon development. Não alterar produção. Ver docs/STAGING.md.
+
+## Fase 1.7 — Homologação HTTP validada
+- Render staging publicado pelo responsável, commit d504fc8, status Live confirmado por screenshot.
+- Neon development: 21 tabelas, registro de 0001 confirmado em schema_migrations.
+- Smoke test HTTP em https://minhaprovacao-staging.onrender.com: /health retornou ok; /ready retornou ready; /exams retornou catálogo ENEM 2000–2025 e UFRGS/UFSC sem edições; /auth/me sem autenticação retornou 401; /history retornou 410; /openapi.json retornou documento OpenAPI 3.1.0.
+- /docs apresentou timeout no cliente de leitura; interface Swagger e entrega real de e-mails permanecem não validadas. Catálogo ainda precisa de validação de conteúdo e gabaritos. Não foram criadas contas nem enviados e-mails durante o smoke test.
+- Próxima etapa: desacoplar IA, pagamentos e limites comerciais, com testes de regressão e sem alterar produção.
