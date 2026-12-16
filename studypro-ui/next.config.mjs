@@ -3,6 +3,14 @@ const nextConfig = {
   poweredByHeader: false,
   compress: true,
 
+  async redirects() {
+    return [
+      ...["pricing", "upgrade", "success", "cancel"].map((route) => ({ source: "/" + route, destination: "/dashboard", permanent: false })),
+      ...["chat", "conquistas", "desafios", "ranking", "flashcards", "resumos", "estudo"].map((route) => ({ source: "/dashboard/" + route, destination: "/dashboard", permanent: false })),
+      { source: "/enem/correcao-com-ia", destination: "/enem/questoes", permanent: false },
+    ]
+  },
+
   async headers() {
     return [
       {

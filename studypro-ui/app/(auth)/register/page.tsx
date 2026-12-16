@@ -44,7 +44,7 @@ function RegisterPageContent() {
   const searchParams = useSearchParams()
 
   const redirectTo = useMemo(
-    () => searchParams.get("redirect") || "/login",
+    () => "/login",
     [searchParams]
   )
 
@@ -136,7 +136,7 @@ function RegisterPageContent() {
             {[
               "Simulados com banco oficial de questões",
               "Dashboard com evolução por disciplina",
-              "Upgrade fácil para plano Pro com Mercado Pago",
+              "Acesso gratuito às ferramentas de estudo",
               "Recomendações inteligentes para revisão",
             ].map((item) => (
               <li key={item} className="flex items-start gap-3 text-sm text-slate-300">

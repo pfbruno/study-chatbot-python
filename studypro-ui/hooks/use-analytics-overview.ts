@@ -4,8 +4,6 @@ import { useEffect, useRef, useState } from "react"
 import { AUTH_TOKEN_KEY } from "@/lib/api"
 import { ANALYTICS_REFRESH_EVENT } from "@/lib/activity-events"
 import {
-  fetchGamificationSummary,
-  GAMIFICATION_REFRESH_EVENT,
   type PersistedGamificationSummaryResponse,
 } from "@/lib/gamification-client"
 
@@ -163,12 +161,7 @@ export function useAnalyticsOverview() {
 
         const analyticsResult = await analyticsResponse.json()
 
-        let gamification = EMPTY_GAMIFICATION
-        try {
-          gamification = await fetchGamificationSummary(token)
-        } catch {
-          gamification = EMPTY_GAMIFICATION
-        }
+        const gamification = EMPTY_GAMIFICATION
 
         if (mounted) {
           setData({
@@ -209,19 +202,11 @@ export function useAnalyticsOverview() {
       ANALYTICS_REFRESH_EVENT,
       handleRefresh as EventListener
     )
-    window.addEventListener(
-      GAMIFICATION_REFRESH_EVENT,
-      handleRefresh as EventListener
-    )
 
     return () => {
       mounted = false
       window.removeEventListener(
         ANALYTICS_REFRESH_EVENT,
-        handleRefresh as EventListener
-      )
-      window.removeEventListener(
-        GAMIFICATION_REFRESH_EVENT,
         handleRefresh as EventListener
       )
     }

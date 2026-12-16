@@ -1,0 +1,41 @@
+name: Frontend build
+on:
+  push:
+    branches:
+      - 'refactor/**'
+    paths:
+      - 'studypro-ui/**'
+      - '.github/workflows/frontend-build.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'studypro-ui/**'
+      - '.github/workflows/frontend-build.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: studypro-ui
+    env:
+      NEXT_PUBLIC_API_URL: https://minhaprovacao-staging.onrender.com
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: studypro-ui/package-lock.json
+      - run: npm ci
+      - name: TypeScript baseline (existing errors tracked separately)
+        run: npx tsc --noEmit
+        continue-on-error: true
+      - name: Production build
+        run: npm run build

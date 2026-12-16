@@ -2,20 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import {
-  Award,
-  BarChart3,
-  BookOpen,
-  CreditCard,
-  GraduationCap,
-  LayoutDashboard,
-  Medal,
-  Menu,
-  MessageSquare,
-  Swords,
-  Target,
-  X,
-} from "lucide-react";
+import { Menu, X } from "lucide-react";
+import { studyNavigation } from "@/lib/study-navigation";
 import { useEffect, useState } from "react";
 
 type SidebarItem = {
@@ -25,67 +13,7 @@ type SidebarItem = {
   badge?: string;
 };
 
-const mainItems: SidebarItem[] = [
-  {
-    label: "Dashboard",
-    href: "/dashboard",
-    icon: LayoutDashboard,
-  },
-  {
-    label: "Provas",
-    href: "/dashboard/provas",
-    icon: GraduationCap,
-  },
-  {
-    label: "Simulados",
-    href: "/dashboard/simulados",
-    icon: BookOpen,
-  },
-  {
-    label: "Treinar",
-    href: "/dashboard/treinar",
-    icon: Target,
-    badge: "rápido",
-  },
-  {
-    label: "Chat IA",
-    href: "/dashboard/chat",
-    icon: MessageSquare,
-    badge: "novo",
-  },
-  {
-    label: "Analytics",
-    href: "/dashboard/analytics",
-    icon: BarChart3,
-  },
-];
-
-const gamificationItems: SidebarItem[] = [
-  {
-    label: "Conquistas",
-    href: "/dashboard/conquistas",
-    icon: Award,
-    badge: "beta",
-  },
-  {
-    label: "Desafios",
-    href: "/dashboard/desafios",
-    icon: Swords,
-  },
-  {
-    label: "Ranking",
-    href: "/dashboard/ranking",
-    icon: Medal,
-  },
-];
-
-const accountItems: SidebarItem[] = [
-  {
-    label: "Planos",
-    href: "/pricing",
-    icon: CreditCard,
-  },
-];
+const mainItems: SidebarItem[] = studyNavigation;
 
 function isActiveRoute(pathname: string, href: string) {
   if (href === "/dashboard") return pathname === "/dashboard";
@@ -119,6 +47,7 @@ function NavSection({
               key={item.href}
               href={item.href}
               onClick={onNavigate}
+              aria-current={active ? "page" : undefined}
               className={[
                 "flex items-center justify-between rounded-2xl px-3 py-3 transition",
                 active
@@ -183,39 +112,6 @@ function SidebarNav({
           onNavigate={onNavigate}
         />
 
-        <NavSection
-          title="Gamificação"
-          items={gamificationItems}
-          pathname={pathname}
-          onNavigate={onNavigate}
-        />
-
-        <NavSection
-          title="Conta"
-          items={accountItems}
-          pathname={pathname}
-          onNavigate={onNavigate}
-        />
-      </div>
-
-      <div className="border-t border-white/10 p-4">
-        <div className="rounded-[24px] border border-amber-500/20 bg-amber-500/10 p-4">
-          <div className="text-xs font-semibold uppercase tracking-[0.18em] text-amber-200/80">
-            Plano atual
-          </div>
-          <div className="mt-2 text-lg font-semibold text-white">Free</div>
-          <p className="mt-2 text-sm leading-6 text-amber-50/90">
-            Desbloqueie questões ilimitadas, mais treinos, simulados e uso ampliado
-            do Chat IA.
-          </p>
-          <Link
-            href="/pricing"
-            onClick={onNavigate}
-            className="mt-4 inline-flex w-full items-center justify-center rounded-2xl bg-white px-4 py-3 text-sm font-semibold text-slate-950 transition hover:opacity-90"
-          >
-            Desbloquear Pro
-          </Link>
-        </div>
       </div>
     </div>
   );

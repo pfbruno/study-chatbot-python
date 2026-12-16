@@ -1,66 +1,23 @@
 "use client"
-
+import Link from "next/link"
 import type { ReactNode } from "react"
+import type { AuthUser } from "@/lib/api"
 
-import type {
-  GamificationProfile,
-  GamificationWeeklyEvolutionPoint,
-} from "@/lib/api"
-import { GamificationHud } from "@/components/dashboard/gamification-hud"
-
-type DashboardUser = {
-  id?: number | string
-  name?: string
-  email?: string
-}
-
-type DashboardTopbarProps = {
-  searchQuery: string
-  onSearchChange: (value: string) => void
-  user: DashboardUser | null
-  avatarLabel: string
-  mobileSidebar?: ReactNode
-  gamificationProfile?: GamificationProfile | null
-  weeklyEvolution?: GamificationWeeklyEvolutionPoint[]
-  gamificationLoading?: boolean
-}
-
-export function DashboardTopbar({
-  user,
-  avatarLabel,
-  mobileSidebar,
-  gamificationProfile,
-  weeklyEvolution = [],
-  gamificationLoading = false,
-}: DashboardTopbarProps) {
+export function DashboardTopbar({ user, checking, mobileSidebar }: { user: AuthUser | null; checking: boolean; mobileSidebar?: ReactNode }) {
   return (
-    <header className="sticky top-0 z-30 w-full border-b border-white/10 bg-slate-950/65">
-      <div className="flex min-h-[76px] w-full min-w-0 items-center gap-3 px-3 py-3 sm:px-6 lg:px-8">
+    <header className="w-full border-b border-white/10 bg-slate-950/65">
+      <div className="flex min-h-16 items-center gap-3 px-3 py-3 sm:px-6 lg:px-8">
         <div className="lg:hidden">{mobileSidebar}</div>
-
-        {gamificationProfile ? (
-          <GamificationHud
-            profile={gamificationProfile}
-            weeklyEvolution={weeklyEvolution}
-            loading={gamificationLoading}
-          />
-        ) : null}
-
-        <div className="ml-auto flex min-w-0 items-center gap-3">
-          <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/5 px-3 py-2">
-            <div className="hidden text-right sm:block">
-              <p className="text-sm font-medium text-white">
-                {user?.name || "Aluno MinhAprovação"}
-              </p>
-              <p className="text-xs text-muted-foreground">
-                {user?.email || "Ãrea do aluno"}
-              </p>
-            </div>
-
-            <div className="flex size-10 items-center justify-center rounded-2xl bg-slate-900 text-sm font-semibold text-white ring-1 ring-white/10">
-              {avatarLabel}
-            </div>
-          </div>
+        <Link href="/dashboard" className="min-w-0 truncate text-sm font-semibold sm:text-base lg:hidden">MinhAprovação</Link>
+        <div className="ml-auto flex items-center gap-2">
+          {checking ? <span className="text-xs text-slate-400">Verificando sessão...</span> : user ? (
+            <Link href="/dashboard/perfil" className="max-w-[180px] truncate rounded-xl border border-white/10 px-3 py-2 text-sm">{user.name}</Link>
+          ) : (
+            <>
+              <Link href="/login" className="rounded-xl px-3 py-2 text-sm text-slate-200 hover:bg-white/5">Entrar</Link>
+              <Link href="/register" className="rounded-xl bg-blue-600 px-3 py-2 text-sm font-medium text-white">Criar conta</Link>
+            </>
+          )}
         </div>
       </div>
     </header>

@@ -32,7 +32,10 @@ function LoginPageContent() {
   const searchParams = useSearchParams()
 
   const redirectTo = useMemo(
-    () => searchParams.get("redirect") || "/dashboard",
+    () => {
+      const target = searchParams.get("redirect") || "/dashboard"
+      return /^\/dashboard(?:\/|$)/.test(target) && !target.includes("\\") ? target : "/dashboard"
+    },
     [searchParams]
   )
 
@@ -162,7 +165,7 @@ function LoginPageContent() {
             <div className="grid grid-cols-3 gap-4 text-center">
               {[
                 { label: "Provas", value: "Oficiais" },
-                { label: "Plano", value: "Free + Pro" },
+                { label: "Acesso", value: "Gratuito" },
                 { label: "Foco", value: "Desempenho" },
               ].map((item) => (
                 <div
