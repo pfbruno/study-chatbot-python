@@ -102,7 +102,7 @@ export function setTrackedChallenge(challengeId: string | null) {
 
   const next: LocalChallengeState = {
     ...current,
-    trackedChallengeId,
+    trackedChallengeId: challengeId,
     updatedAt: new Date().toISOString(),
   }
 

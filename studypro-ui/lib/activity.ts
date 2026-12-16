@@ -1,6 +1,6 @@
 ﻿export type StoredAttempt = {
   id: string
-  module: "simulados" | "provas"
+  module: "simulados" | "provas" | "treinar"
   title: string
   scorePercentage: number
   correctAnswers: number

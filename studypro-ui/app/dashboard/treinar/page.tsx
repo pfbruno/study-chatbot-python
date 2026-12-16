@@ -15,8 +15,6 @@ import {
 
 import {
   AUTH_TOKEN_KEY,
-  getSimulationEntitlement,
-  type SimulationEntitlementResponse,
 } from "@/lib/api";
 import { RichQuestionContent } from "@/components/study/rich-question-content";
 import { trackActivityEvent } from "@/lib/activity-events";
@@ -330,16 +328,6 @@ function buildFallbackQuestionRef(
   );
 }
 
-function isLimitErrorMessage(message: string) {
-  const normalized = message.toLowerCase();
-
-  return (
-    normalized.includes("limite") ||
-    normalized.includes("limit") ||
-    normalized.includes("plano gratuito")
-  );
-}
-
 export default function TreinarPage() {
   const router = useRouter();
 
@@ -348,9 +336,6 @@ export default function TreinarPage() {
   const [session, setSession] = useState<TrainingSession | null>(null);
   const [answers, setAnswers] = useState<Record<number, string>>({});
   const [currentIndex, setCurrentIndex] = useState(0);
-
-  const [entitlement, setEntitlement] =
-    useState<SimulationEntitlementResponse | null>(null);
 
   const [loadingSession, setLoadingSession] = useState(true);
   const [generatingFirstBatch, setGeneratingFirstBatch] = useState(false);
@@ -371,22 +356,6 @@ export default function TreinarPage() {
   const progressPercentage = totalQuestions
     ? Math.round((answeredCount / totalQuestions) * 100)
     : 0;
-
-  const isPro = entitlement?.entitlements.is_pro ?? false;
-  const canGenerate = entitlement?.usage.can_generate ?? true;
-  useEffect(() => {
-    async function loadEntitlement() {
-      try {
-        const token = localStorage.getItem(AUTH_TOKEN_KEY);
-        const data = await getSimulationEntitlement(token);
-        setEntitlement(data);
-      } catch {
-        setEntitlement(null);
-      }
-    }
-
-    void loadEntitlement();
-  }, []);
 
   useEffect(() => {
     const savedFilterValue = sessionStorage.getItem(TRAINING_FILTER_KEY);
@@ -489,12 +458,6 @@ export default function TreinarPage() {
   }
 
   async function startFreshTraining(filterId: TrainingFilterId) {
-    if (!canGenerate && !isPro) {
-      router.push("/upgrade?context=general&from=treinar");
-      setLoadingSession(false);
-      return;
-    }
-
     try {
       setGeneratingFirstBatch(true);
       setLoadingSession(true);
@@ -507,6 +470,7 @@ export default function TreinarPage() {
 
       const newSession: TrainingSession = {
         ...firstChunk,
+        question_refs: firstChunk.question_refs ?? firstChunk.questions.map((question) => buildFallbackQuestionRef(firstChunk.exam_type, firstChunk.year, question)),
         filterId,
         chunks_loaded: 1,
       };
@@ -523,11 +487,6 @@ export default function TreinarPage() {
           ? error.message
           : "Não foi possível iniciar o treino agora.";
 
-      if (isLimitErrorMessage(message)) {
-        router.push("/upgrade?context=general&from=treinar");
-        return;
-      }
-
       setLoadError(message);
     } finally {
       setGeneratingFirstBatch(false);
@@ -537,11 +496,6 @@ export default function TreinarPage() {
 
   async function appendNextBatch() {
     if (!session) return;
-
-    if (!canGenerate && !isPro) {
-      router.push("/upgrade?context=general&from=treinar");
-      return;
-    }
 
     try {
       setGeneratingNextBatch(true);
@@ -573,11 +527,6 @@ export default function TreinarPage() {
         error instanceof Error
           ? error.message
           : "Não foi possível carregar mais questões agora.";
-
-      if (isLimitErrorMessage(message)) {
-        router.push("/upgrade?context=general&from=treinar");
-        return;
-      }
 
       setActionError(message);
     } finally {
@@ -708,11 +657,6 @@ export default function TreinarPage() {
           ? error.message
           : "Erro inesperado ao enviar o treino.";
 
-      if (isLimitErrorMessage(message)) {
-        router.push("/upgrade?context=general&from=treinar");
-        return;
-      }
-
       setSubmitError(message);
     } finally {
       setIsSubmitting(false);
@@ -751,15 +695,6 @@ export default function TreinarPage() {
             Tentar novamente
           </button>
 
-          {!isPro ? (
-            <Link
-              href="/upgrade?context=general&from=treinar"
-              className="inline-flex items-center gap-2 rounded-2xl border border-primary/20 bg-primary/10 px-5 py-3 text-sm font-semibold text-primary transition hover:bg-primary/15"
-            >
-              <Sparkles className="size-4" />
-              Ver plano Pro
-            </Link>
-          ) : null}
         </div>
       </div>
     );

@@ -12,7 +12,6 @@ import {
   XCircle,
 } from "lucide-react"
 
-import { QuestionAIExplanation } from "@/components/study/question-ai-explanation"
 import { RichQuestionContent } from "@/components/study/rich-question-content"
 
 type LocalResultByQuestion = {
@@ -315,10 +314,10 @@ export default function ExamResultPage() {
 
       <section className="rounded-[28px] border border-white/10 bg-[#071225] p-6">
         <h2 className="text-3xl font-bold tracking-tight text-white">
-          Correção detalhada com IA
+          Correção por questão
         </h2>
         <p className="mt-2 text-base text-[#7ea0d6]">
-          As explicações aparecem nas questões erradas ou em branco.
+          Confira suas respostas e o gabarito.
         </p>
 
         <div className="mt-6 space-y-5">
@@ -332,11 +331,6 @@ export default function ExamResultPage() {
               item.correct_answer && question
                 ? question.options[item.correct_answer] ?? null
                 : null
-
-            const shouldShowExplanation =
-              Boolean(question) &&
-              Boolean(item.correct_answer) &&
-              (item.status === "wrong" || item.status === "blank")
 
             const statusLabel =
               item.status === "correct"
@@ -421,26 +415,6 @@ export default function ExamResultPage() {
                   </div>
                 </div>
 
-                {shouldShowExplanation && question && item.correct_answer ? (
-                  <QuestionAIExplanation
-                    payload={{
-                      source: "exam",
-                      attempt_id: `exam-enem-${year}`,
-                      exam_type: result.exam_type,
-                      year,
-                      question_ref:
-                        question.source_ref ??
-                        `${result.exam_type}-${year}-${item.question_number}`,
-                      question_number: item.question_number,
-                      subject: item.subject,
-                      statement: question.statement,
-                      options: question.options,
-                      user_answer: item.user_answer,
-                      correct_answer: item.correct_answer,
-                      status: item.status === "blank" ? "blank" : "wrong",
-                    }}
-                  />
-                ) : null}
               </article>
             )
           })}

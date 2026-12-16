@@ -4,11 +4,10 @@ import { useEffect, useState } from "react";
 import {
   getGamificationRanking,
   type GamificationRankingResponse,
-  type GamificationSummaryResponse,
 } from "@/lib/api";
-import { fetchGamificationSummary } from "@/lib/gamification-client";
+import { fetchGamificationSummary, type PersistedGamificationSummaryResponse } from "@/lib/gamification-client";
 
-const EMPTY_SUMMARY: GamificationSummaryResponse = {
+const EMPTY_SUMMARY: PersistedGamificationSummaryResponse = {
   profile: {
     userName: "Usuário",
     level: 1,
@@ -27,7 +26,7 @@ const EMPTY_SUMMARY: GamificationSummaryResponse = {
 };
 
 export function useGamificationSummary(token: string | null) {
-  const [data, setData] = useState<GamificationSummaryResponse>(EMPTY_SUMMARY);
+  const [data, setData] = useState<PersistedGamificationSummaryResponse>(EMPTY_SUMMARY);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 

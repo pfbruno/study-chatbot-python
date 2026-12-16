@@ -85,7 +85,7 @@ export async function trackStudyEvent(input: TrackStudyEventInput) {
 }
 
 export async function trackAttemptSaved(input: {
-  module: "simulados" | "provas"
+  module: "simulados" | "provas" | "treinar"
   title: string
   scorePercentage: number
   correctAnswers: number

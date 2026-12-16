@@ -143,7 +143,7 @@ function isLikelyMathLine(line: string) {
 }
 
 function renderLines(lines: string[]) {
-  const elements: JSX.Element[] = []
+  const elements: React.ReactElement[] = []
   let index = 0
 
   while (index < lines.length) {

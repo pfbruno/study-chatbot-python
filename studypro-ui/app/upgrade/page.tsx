@@ -1,5 +1,5 @@
-import { UpgradePaywallPage } from "@/components/billing/upgrade-paywall"
+import { redirect } from "next/navigation"
 
-export default function UpgradePage() {
-  return <UpgradePaywallPage />
+export default function RetiredPage() {
+  redirect("/dashboard")
 }

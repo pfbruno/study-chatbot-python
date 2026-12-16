@@ -108,16 +108,6 @@ const OFFICIAL_EXAM_PROGRESS_PREFIX = "studypro_official_exam_progress_"
 
 const OPTION_KEYS = ["A", "B", "C", "D", "E"] as const
 
-function isLimitErrorMessage(message: string) {
-  const normalized = message.toLowerCase()
-  return (
-    normalized.includes("limite") ||
-    normalized.includes("crédito") ||
-    normalized.includes("credito") ||
-    normalized.includes("plano gratuito")
-  )
-}
-
 function buildFallbackExam(year: number): ExamDetail {
   return {
     exam_type: "enem",
@@ -694,11 +684,6 @@ export default function ExamYearPage() {
           err instanceof Error
             ? err.message
             : "Não foi possível corrigir a prova."
-
-        if (isLimitErrorMessage(message)) {
-          router.push("/upgrade?context=general&from=provas")
-          return
-        }
 
         const localResult = buildLocalResult()
         localStorage.setItem(resultStorageKey, JSON.stringify(localResult))

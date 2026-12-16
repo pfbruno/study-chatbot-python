@@ -1,9 +1,5 @@
-import { ChatIA } from "@/components/dashboard/chat-ia"
+import { redirect } from "next/navigation"
 
-export default function DashboardChatPage() {
-  return (
-    <div className="h-full min-h-0">
-      <ChatIA />
-    </div>
-  )
+export default function RetiredPage() {
+  redirect("/dashboard")
 }

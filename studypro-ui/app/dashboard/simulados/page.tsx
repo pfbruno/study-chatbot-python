@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation"
 import {
   BookOpen,
   Clock,
-  Crown,
   Filter,
   GraduationCap,
   Loader2,
@@ -19,11 +18,8 @@ import {
 
 import {
   AUTH_TOKEN_KEY,
-  getSimulationEntitlement,
   type AuthUser,
-  type BillingEntitlements,
   type BillingUsage,
-  type SimulationEntitlementResponse,
 } from "@/lib/api"
 
 type Difficulty = "easy" | "medium" | "hard"
@@ -138,7 +134,6 @@ type SimuladoCard = {
   yearsPoolLabel: string
   totalQuestionsPool?: number
   href?: string
-  isPremium?: boolean
   isAvailable?: boolean
   presetId?: string
 }
@@ -161,7 +156,6 @@ const difficulties = [
 
 const sortOptions = [
   { value: "popular", label: "Mais feitos" },
-  { value: "rating", label: "Melhor avaliados" },
   { value: "recent", label: "Mais recentes" },
 ] as const
 
@@ -289,13 +283,12 @@ function buildLibraryCards(catalog: LibraryCatalogResponse): SimuladoCard[] {
     questionCount: item.question_count,
     duration: item.duration_minutes,
     timesCompleted: 0,
-    rating: item.is_premium ? 5 : 4.8,
+    rating: 0,
     author: "Biblioteca MinhAprovação",
     createdAt: new Date().toISOString(),
     mode: item.mode,
     yearsPoolLabel: formatYearsPool(item.years_pool),
     totalQuestionsPool: item.total_questions_pool,
-    isPremium: item.is_premium,
     isAvailable: item.is_available,
     presetId: item.id,
   }))
@@ -363,12 +356,10 @@ async function generateLibrarySimulation(
 
 function SimuladoActionButton({
   card,
-  isPro,
   generatingId,
   onStart,
 }: {
   card: SimuladoCard
-  isPro: boolean
   generatingId: string | null
   onStart: (card: SimuladoCard) => void
 }) {
@@ -421,27 +412,6 @@ export default function SimuladosPage() {
   const [actionError, setActionError] = useState("")
   const [generatingId, setGeneratingId] = useState<string | null>(null)
 
-  const [entitlement, setEntitlement] =
-    useState<SimulationEntitlementResponse | null>(null)
-  const [loadingEntitlement, setLoadingEntitlement] = useState(true)
-
-  useEffect(() => {
-    async function loadEntitlement() {
-      try {
-        setLoadingEntitlement(true)
-        const token = localStorage.getItem(AUTH_TOKEN_KEY)
-        const data = await getSimulationEntitlement(token)
-        setEntitlement(data)
-      } catch {
-        setEntitlement(null)
-      } finally {
-        setLoadingEntitlement(false)
-      }
-    }
-
-    void loadEntitlement()
-  }, [])
-
   useEffect(() => {
     async function loadCards() {
       try {
@@ -482,9 +452,6 @@ export default function SimuladosPage() {
     void loadCards()
   }, [])
 
-  const isPro = entitlement?.entitlements.is_pro ?? false
-  const canGenerate = entitlement?.usage.can_generate ?? true
-
   const availableSubjects = useMemo(() => {
     const values = Array.from(
       new Set(cards.flatMap((item) => item.subjects).filter(Boolean))
@@ -516,18 +483,12 @@ export default function SimuladosPage() {
       })
       .sort((a, b) => {
         if (sort === "popular") return b.timesCompleted - a.timesCompleted
-        if (sort === "rating") return b.rating - a.rating
         return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
       })
   }, [cards, difficulty, search, sort, subject])
 
   async function handleStartSimulation(card: SimuladoCard) {
     if (card.kind !== "library" || !card.presetId) return
-
-    if (!canGenerate && !isPro) {
-      router.push("/upgrade?context=general&from=simulados")
-      return
-    }
 
     try {
       setActionError("")
@@ -546,15 +507,6 @@ export default function SimuladosPage() {
         err instanceof Error
           ? err.message
           : "Não foi possível preparar este simulado agora."
-
-      if (
-        message.toLowerCase().includes("limite") ||
-        message.toLowerCase().includes("limit") ||
-        message.toLowerCase().includes("plano gratuito")
-      ) {
-        router.push("/upgrade?context=general&from=simulados")
-        return
-      }
 
       setActionError(message)
     } finally {
@@ -580,13 +532,6 @@ export default function SimuladosPage() {
             </div>
           </div>
 
-          <Link
-            href="/pricing?plan=monthly"
-            className="inline-flex items-center gap-2 rounded-2xl border border-primary/20 bg-primary/10 px-4 py-3 text-sm font-semibold text-primary transition hover:bg-primary/15"
-          >
-            <Crown className="size-4" />
-            Ver plano Pro
-          </Link>
         </div>
 
         <div className="mt-8 rounded-[22px] border border-white/10 bg-[#0a1428] p-3">
@@ -769,7 +714,7 @@ export default function SimuladosPage() {
                         <div className="mt-2 text-lg font-bold text-white">
                           {typeof card.totalQuestionsPool === "number"
                             ? `${formatCount(card.totalQuestionsPool)} q.`
-                            : `${card.rating.toFixed(1)} ★`}
+                            : "—"}
                         </div>
                       </div>
                     </div>
@@ -784,7 +729,6 @@ export default function SimuladosPage() {
 
                       <SimuladoActionButton
                         card={card}
-                        isPro={isPro}
                         generatingId={generatingId}
                         onStart={handleStartSimulation}
                       />

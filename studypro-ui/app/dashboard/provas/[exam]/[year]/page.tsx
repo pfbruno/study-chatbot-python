@@ -23,12 +23,9 @@ import {
 
 import {
   AUTH_TOKEN_KEY,
-  createCheckoutSession,
   generateRandomSimulation,
-  getBillingStatus,
   getExamByTypeAndYear,
   submitExamAnswers,
-  type BillingStatusResponse,
   type ExamDetail,
 } from "@/lib/api"
 import { saveRecentAttempt } from "@/lib/activity"
@@ -78,13 +75,9 @@ export default function ExamYearDetailPage() {
   const [submitError, setSubmitError] = useState("")
   const [fallbackWarning, setFallbackWarning] = useState("")
 
-  const [billing, setBilling] = useState<BillingStatusResponse | null>(null)
-  const [billingLoading, setBillingLoading] = useState(true)
   const [generationError, setGenerationError] = useState("")
   const [isGeneratingSimulation, setIsGeneratingSimulation] = useState(false)
   const [questionCount, setQuestionCount] = useState(10)
-  const [showGenerationPaywall, setShowGenerationPaywall] = useState(false)
-  const [isStartingCheckout, setIsStartingCheckout] = useState(false)
 
   useEffect(() => {
     async function loadExam() {
@@ -119,33 +112,6 @@ export default function ExamYearDetailPage() {
       setLoading(false)
     }
   }, [examParam, yearParam])
-
-  useEffect(() => {
-    async function loadBilling() {
-      const token =
-        typeof window !== "undefined"
-          ? localStorage.getItem(AUTH_TOKEN_KEY)
-          : null
-
-      if (!token) {
-        setBilling(null)
-        setBillingLoading(false)
-        return
-      }
-
-      try {
-        setBillingLoading(true)
-        const data = await getBillingStatus(token)
-        setBilling(data)
-      } catch {
-        setBilling(null)
-      } finally {
-        setBillingLoading(false)
-      }
-    }
-
-    loadBilling()
-  }, [])
 
   function updateAnswer(index: number, value: string) {
     setAnswers((prev) => {
@@ -204,7 +170,6 @@ export default function ExamYearDetailPage() {
     try {
       setIsGeneratingSimulation(true)
       setGenerationError("")
-      setShowGenerationPaywall(false)
 
       const simulation = await generateRandomSimulation(
         {
@@ -230,42 +195,8 @@ export default function ExamYearDetailPage() {
 
       setGenerationError(message)
 
-      if (
-        message.toLowerCase().includes("limite diário") ||
-        message.toLowerCase().includes("plano gratuito") ||
-        message.toLowerCase().includes("upgrade") ||
-        message.toLowerCase().includes("modo convidado")
-      ) {
-        setShowGenerationPaywall(true)
-      }
     } finally {
       setIsGeneratingSimulation(false)
-    }
-  }
-
-  async function handleStartCheckout() {
-    const token =
-      typeof window !== "undefined"
-        ? localStorage.getItem(AUTH_TOKEN_KEY)
-        : null
-
-    if (!token) {
-      router.push("/login?redirect=/pricing")
-      return
-    }
-
-    try {
-      setIsStartingCheckout(true)
-      const data = await createCheckoutSession(token)
-      window.location.href = data.checkout_url
-    } catch (err) {
-      setGenerationError(
-        err instanceof Error
-          ? err.message
-          : "Não foi possível iniciar o checkout."
-      )
-    } finally {
-      setIsStartingCheckout(false)
     }
   }
 
@@ -324,14 +255,6 @@ export default function ExamYearDetailPage() {
         "border-white/10 bg-white/5 text-slate-300",
     }
   }, [visualStatus])
-
-  const planLabel = billing?.user.plan?.toUpperCase() ?? "VISITANTE"
-  const usageLabel =
-    billing?.usage.daily_limit !== null && billing?.usage.remaining_today !== null
-      ? `${billing.usage.remaining_today} de ${billing.usage.daily_limit} geração(ões) restantes hoje`
-      : billing?.user.plan === "pro"
-      ? "Uso ilimitado"
-      : "Faça login para liberar mais controle"
 
   if (loading) {
     return (
@@ -472,18 +395,7 @@ export default function ExamYearDetailPage() {
           </div>
 
           <div className="rounded-[28px] border border-white/10 bg-slate-950/70 p-5">
-            <p className="text-sm text-muted-foreground">Seu acesso atual</p>
-
-            <div className="mt-5 grid gap-4 sm:grid-cols-2">
-              <StatCard
-                label="Plano"
-                value={billingLoading ? "..." : planLabel}
-              />
-              <StatCard
-                label="Uso"
-                value={billingLoading ? "..." : usageLabel}
-              />
-            </div>
+            <p className="text-sm text-muted-foreground">Simulado personalizado</p>
 
             <button
               type="button"
@@ -505,87 +417,12 @@ export default function ExamYearDetailPage() {
             </button>
 
             <p className="mt-3 text-xs leading-6 text-slate-400">
-              O fluxo envia direto para a resolução assim que o backend liberar a geração.
+              Escolha a quantidade de questões para iniciar o simulado.
             </p>
           </div>
         </div>
       </section>
 
-      {showGenerationPaywall ? (
-        <section className="glass-panel rounded-[32px] border border-primary/20 bg-primary/[0.08] p-6 md:p-8 shadow-[0_18px_60px_-24px_rgba(59,130,246,0.65)]">
-          <div className="grid gap-6 lg:grid-cols-[1.05fr_0.95fr]">
-            <div>
-              <div className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-slate-950/60 px-4 py-1 text-sm text-primary">
-                <Crown className="size-4" />
-                Limite gratuito atingido
-              </div>
-
-              <h2 className="mt-5 text-2xl font-bold text-white md:text-4xl">
-                Você atingiu o limite gratuito
-              </h2>
-
-              <p className="mt-4 max-w-2xl text-sm leading-7 text-slate-200">
-                Você já chegou no ponto mais valioso do fluxo: continuar treinando
-                agora. O Pro existe para evitar que esse momento seja interrompido.
-              </p>
-
-              <div className="mt-6 grid gap-4 sm:grid-cols-3">
-                <MiniBenefit
-                  icon={<Flame className="size-4 text-primary" />}
-                  label="Mais constância"
-                />
-                <MiniBenefit
-                  icon={<Clock3 className="size-4 text-primary" />}
-                  label="Menos interrupção"
-                />
-                <MiniBenefit
-                  icon={<ShieldCheck className="size-4 text-primary" />}
-                  label="Checkout seguro"
-                />
-              </div>
-
-              <div className="mt-6 rounded-2xl border border-white/10 bg-white/5 p-4 text-sm text-slate-200">
-                <span className="font-semibold text-white">R$ 29/mês</span>{" "}
-                para continuar com mais prática, mais ritmo e menos fricção no MinhAprovação.
-              </div>
-            </div>
-
-            <div className="rounded-[28px] border border-white/10 bg-slate-950/70 p-5">
-              <div className="space-y-3 text-sm text-slate-300">
-                <PaywallItem text="Gerar mais simulados sem travar o fluxo" />
-                <PaywallItem text="Continuar estudando no momento de maior foco" />
-                <PaywallItem text="Desbloquear o Pro com checkout direto" />
-              </div>
-
-              <div className="mt-6 rounded-2xl border border-primary/20 bg-primary/10 p-4 text-sm text-slate-200">
-                Quanto mais vezes você trava no gratuito, maior a chance de perder ritmo.
-              </div>
-
-              <div className="mt-6 flex flex-col gap-3">
-                <button
-                  type="button"
-                  onClick={handleStartCheckout}
-                  disabled={isStartingCheckout}
-                  className="inline-flex h-12 items-center justify-center rounded-2xl bg-primary px-6 text-sm font-semibold text-primary-foreground transition hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-70"
-                >
-                  {isStartingCheckout ? "Redirecionando..." : "Desbloquear Pro agora"}
-                </button>
-
-                <Link
-                  href="/pricing"
-                  className="inline-flex h-12 items-center justify-center rounded-2xl border border-white/10 bg-white/5 px-6 text-sm font-medium text-white transition hover:bg-white/10"
-                >
-                  Ver comparação completa
-                </Link>
-              </div>
-
-              <p className="mt-4 text-xs leading-6 text-slate-400">
-                Pagamento processado com Stripe e ativação automática no retorno.
-              </p>
-            </div>
-          </div>
-        </section>
-      ) : null}
 
       <section className="grid gap-6 xl:grid-cols-[1.1fr_0.9fr]">
         <article className="glass-panel rounded-[32px] p-6">
@@ -839,37 +676,6 @@ export default function ExamYearDetailPage() {
           </div>
         </article>
       </section>
-    </div>
-  )
-}
-
-function PaywallItem({ text }: { text: string }) {
-  return (
-    <div className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3">
-      {text}
-    </div>
-  )
-}
-
-function MiniBenefit({
-  icon,
-  label,
-}: {
-  icon: React.ReactNode
-  label: string
-}) {
-  return (
-    <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
-      <div>{icon}</div>
-      <p className="mt-3 text-sm font-medium text-white">{label}</p>
-    </div>
-  )
-}
-
-function MetaBadge({ value }: { value: string }) {
-  return (
-    <div className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-slate-300">
-      {value}
     </div>
   )
 }

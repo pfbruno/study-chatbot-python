@@ -1,5 +1,5 @@
-﻿import { redirect } from "next/navigation";
+import { redirect } from "next/navigation"
 
-export default function FlashcardsPage() {
-  redirect("/dashboard");
+export default function RetiredPage() {
+  redirect("/dashboard")
 }

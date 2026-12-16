@@ -3,7 +3,6 @@
 import Link from "next/link"
 import { useEffect, useMemo, useState } from "react"
 
-import { QuestionAIExplanation } from "@/components/study/question-ai-explanation"
 import { RichQuestionContent } from "@/components/study/rich-question-content"
 import { saveRecentAttempt } from "@/lib/activity"
 import { dispatchAnalyticsRefresh } from "@/lib/activity-events"
@@ -262,11 +261,6 @@ export default function ResultadoSimuladoPage() {
               ? sourceQuestion.options[questionResult.correct_answer] ?? null
               : null
 
-            const shouldShowExplanation =
-              Boolean(sourceQuestion) &&
-              (questionResult.status === "wrong" ||
-                questionResult.status === "blank")
-
             const questionRef =
               questionResult.question_ref ??
               questionResult.source_ref ??
@@ -343,25 +337,6 @@ export default function ResultadoSimuladoPage() {
                   </div>
                 </div>
 
-                {shouldShowExplanation && sourceQuestion ? (
-                  <QuestionAIExplanation
-                    payload={{
-                      source: "simulation",
-                      attempt_id: attemptId,
-                      exam_type: simulation.exam_type,
-                      year: simulation.year,
-                      question_ref: questionRef,
-                      question_number: questionResult.question_number,
-                      subject: questionResult.subject,
-                      statement: sourceQuestion.statement,
-                      options: sourceQuestion.options,
-                      user_answer: questionResult.user_answer,
-                      correct_answer: questionResult.correct_answer,
-                      status:
-                        questionResult.status === "blank" ? "blank" : "wrong",
-                    }}
-                  />
-                ) : null}
               </article>
             )
           })}
