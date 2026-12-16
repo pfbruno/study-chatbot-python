@@ -5,9 +5,7 @@ import { useSearchParams } from "next/navigation"
 import { FormEvent, Suspense, useMemo, useState } from "react"
 import { Eye, EyeOff, Lock, Mail, User } from "lucide-react"
 
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ||
-  "https://study-chatbot-python.onrender.com"
+import { API_URL as API_BASE_URL } from "@/lib/api-config";
 
 const inputClassName =
   "h-12 w-full min-w-0 rounded-2xl border border-white/10 bg-[#081224] pl-11 pr-4 text-base text-white placeholder:text-white/40 outline-none transition focus:border-primary/60"

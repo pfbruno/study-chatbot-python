@@ -138,9 +138,7 @@ type SimuladoCard = {
   presetId?: string
 }
 
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ||
-  "https://study-chatbot-python.onrender.com"
+import { API_URL as API_BASE_URL } from "@/lib/api-config";
 
 const SIMULATION_HISTORY_KEY = "studypro_simulation_history"
 const ACTIVE_SIMULATION_KEY = "studypro_active_simulation"

@@ -1,9 +1,7 @@
 import { AUTH_TOKEN_KEY, type AuthUser } from "@/lib/api"
 import { redirectToLoginAfterSessionEnded, isInvalidSessionStatus } from "@/lib/auth-session"
 
-const API_URL =
-  process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ||
-  "https://study-chatbot-python.onrender.com"
+import { API_URL } from "@/lib/api-config";
 
 type HttpMethod = "GET" | "POST"
 

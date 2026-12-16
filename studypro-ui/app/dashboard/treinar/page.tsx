@@ -19,9 +19,7 @@ import {
 import { RichQuestionContent } from "@/components/study/rich-question-content";
 import { trackActivityEvent } from "@/lib/activity-events";
 
-const API_URL =
-  process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ||
-  "https://study-chatbot-python.onrender.com";
+import { API_URL } from "@/lib/api-config";
 
 const TRAINING_SESSION_KEY = "studypro_training_session";
 const TRAINING_ANSWERS_KEY = "studypro_training_answers";

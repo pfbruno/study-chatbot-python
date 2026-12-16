@@ -5,9 +5,7 @@ import { Suspense, useEffect, useMemo, useState } from "react"
 import { useSearchParams } from "next/navigation"
 import { CheckCircle2, Loader2, MailWarning, ShieldCheck } from "lucide-react"
 
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ||
-  "https://study-chatbot-python.onrender.com"
+import { API_URL as API_BASE_URL } from "@/lib/api-config";
 
 export default function VerifyEmailPage() {
   return (

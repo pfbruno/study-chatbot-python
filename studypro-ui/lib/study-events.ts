@@ -49,9 +49,7 @@ type TrackStudyEventInput = {
   metadata?: Record<string, unknown>
 }
 
-const API_URL =
-  process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ||
-  "https://study-chatbot-python.onrender.com"
+import { API_URL } from "@/lib/api-config";
 
 function getToken() {
   if (typeof window === "undefined") return null

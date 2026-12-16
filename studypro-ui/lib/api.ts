@@ -21,9 +21,7 @@ export async function fetchWithTimeout(
 import { redirectToLoginAfterSessionEnded, isInvalidSessionStatus } from "@/lib/auth-session";
 import { readTimedCache, writeTimedCache } from "@/lib/simple-cache";
 
-const API_URL =
-  process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ||
-  "https://study-chatbot-python.onrender.com";
+import { API_URL } from "@/lib/api-config";
 
 export const AUTH_TOKEN_KEY = "studypro_auth_token";
 export const AUTH_USER_KEY = "studypro_auth_user";

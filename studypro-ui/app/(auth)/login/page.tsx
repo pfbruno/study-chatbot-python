@@ -5,9 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation"
 import { FormEvent, ReactNode, Suspense, useMemo, useState } from "react"
 import { Lock, Mail, Send } from "lucide-react"
 
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ||
-  "https://study-chatbot-python.onrender.com"
+import { API_URL as API_BASE_URL } from "@/lib/api-config";
 
 const AUTH_TOKEN_KEY = "studypro_auth_token"
 const AUTH_USER_KEY = "studypro_auth_user"

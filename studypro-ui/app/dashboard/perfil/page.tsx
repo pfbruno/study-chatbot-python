@@ -5,7 +5,7 @@ import { useStudySession } from "@/lib/study-session"
 import { clearAuthSession } from "@/lib/auth-session"
 import { AUTH_TOKEN_KEY, fetchWithTimeout } from "@/lib/api"
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") || "https://study-chatbot-python.onrender.com"
+import { API_URL } from "@/lib/api-config";
 
 export default function ProfilePage() {
   const { user } = useStudySession()

@@ -1,3 +1,14 @@
+// Require an explicit backend origin, including in preview environments.
+const configuredApiUrl = process.env.NEXT_PUBLIC_API_URL?.trim()
+if (!configuredApiUrl) throw new Error("Set NEXT_PUBLIC_API_URL before starting or building the frontend.")
+const apiOrigin = new URL(configuredApiUrl)
+const local = ["localhost", "127.0.0.1", "[::1]"].includes(apiOrigin.hostname)
+if ((apiOrigin.protocol !== "https:" && !(local && apiOrigin.protocol === "http:")) ||
+    apiOrigin.username || apiOrigin.password || apiOrigin.search || apiOrigin.hash ||
+    !/^\/*$/.test(apiOrigin.pathname)) {
+  throw new Error("NEXT_PUBLIC_API_URL must be an HTTPS API origin (HTTP allowed only locally).")
+}
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   poweredByHeader: false,
@@ -32,9 +43,6 @@ const nextConfig = {
         ],
       },
     ]
-  },
-  typescript: {
-    ignoreBuildErrors: true,
   },
   images: {
     unoptimized: true,

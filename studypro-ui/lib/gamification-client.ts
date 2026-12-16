@@ -8,9 +8,7 @@ import type {
 } from "@/lib/api"
 import { buildTokenCacheKey, clearTimedCache, readTimedCache, writeTimedCache } from "@/lib/simple-cache"
 
-const API_URL =
-  process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ||
-  "https://study-chatbot-python.onrender.com"
+import { API_URL } from "@/lib/api-config";
 
 export const GAMIFICATION_REFRESH_EVENT = "MinhAprovação:gamification-refresh"
 

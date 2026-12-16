@@ -1,6 +1,4 @@
-const API_URL =
-  process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ||
-  "https://study-chatbot-python.onrender.com";
+import { API_URL } from "@/lib/api-config";
 
 export async function getSimulationLibrary() {
   const res = await fetch(`${API_URL}/simulados/library?exam_type=enem`, {
