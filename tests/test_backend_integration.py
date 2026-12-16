@@ -78,3 +78,21 @@ class BackendIntegrationTests(unittest.TestCase):
         self.assertEqual(self.client.patch("/billing/plan", json={"plan": "pro"}).status_code, 410)
         self.assertEqual(self.client.get("/history").status_code, 410)
         self.assertEqual(self.client.post("/v2/admin/import/enem/2024").status_code, 410)
+
+    def test_deferred_modules_are_not_exposed(self):
+        paths = self.client.get("/openapi.json").json()["paths"]
+        inactive = [
+            "/billing/checkout", "/billing/webhook",
+            "/billing/mercadopago/subscriptions", "/billing/mercadopago/webhook",
+            "/billing/cancel", "/chat", "/chat/message", "/chat/entitlement",
+            "/question-explanations/generate", "/gamification/summary",
+            "/generated-content",
+        ]
+        for path in inactive:
+            with self.subTest(path=path):
+                self.assertNotIn(path, paths)
+        for path in ("/billing/checkout", "/chat", "/chat/message", "/question-explanations/generate"):
+            self.assertEqual(self.client.post(path, json={}).status_code, 404)
+        self.assertEqual(self.client.get("/analytics/overview").status_code, 401)
+        self.assertEqual(self.client.post("/activity/events", json={"event_type": "question_answered", "module": "study"}).status_code, 401)
+        self.assertEqual(self.client.get("/exams").status_code, 200)

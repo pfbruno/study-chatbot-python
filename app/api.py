@@ -8,7 +8,6 @@ from contextlib import closing
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
-import stripe
 from app.cors_config import configure_cors
 from fastapi import BackgroundTasks, FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -20,8 +19,7 @@ from app.analytics import (
     questions_by_category,
     total_questions,
 )
-from app.chat_router import router as chat_router
-from app.chatbot import process_question
+from app.study_activity_router import router as study_activity_router
 from app.credit_limits import (
     DailyCreditLimitError,
     build_guest_daily_credit_status,
@@ -31,7 +29,6 @@ from app.credit_limits import (
     ensure_user_can_consume_credits,
 )
 from app.database import (
-    clear_user_subscription,
     connect,
     create_auth_token,
     create_simulation_attempt_v2,
@@ -47,20 +44,15 @@ from app.database import (
     get_simulation_analytics_v2,
     get_user_auth_by_email,
     get_user_by_id,
-    get_user_by_stripe_customer_id,
     get_user_by_token,
     get_user_usage,
     increment_guest_simulation_usage,
     increment_user_simulation_usage,
-    is_stripe_event_processed,
     list_simulations_v2,
     mark_hook_review_goal_completed,
-    mark_stripe_event_processed,
     rate_simulation_v2,
     record_hook_activity_event,
     revoke_auth_token,
-    store_checkout_session_for_user,
-    update_user_plan,
 )
 from app.email_service import send_verification_email, send_welcome_email
 from app.exams import (
@@ -74,7 +66,6 @@ from app.exams.service import (
     get_recent_exam_attempts,
     get_user_exam_analytics,
 )
-from app.mercado_pago_router import router as mercado_pago_router
 from app.legacy_routes import router as legacy_routes_router
 from app.observability import timing_middleware
 from app.question_bank import get_question_bank_metadata
@@ -86,24 +77,17 @@ GUEST_DAILY_SIMULATION_LIMIT = 1
 AUTH_TOKEN_TTL_DAYS = 30
 EMAIL_VERIFICATION_TOKEN_TTL_HOURS = 48
 
-STRIPE_SECRET_KEY = os.getenv("STRIPE_SECRET_KEY", "").strip()
-STRIPE_PRICE_ID = os.getenv("STRIPE_PRICE_ID", "").strip()
-STRIPE_WEBHOOK_SECRET = os.getenv("STRIPE_WEBHOOK_SECRET", "").strip()
-
 FRONTEND_BASE_URL = os.getenv(
     "FRONTEND_BASE_URL",
     "https://www.minhaprovacao.com.br",
 ).rstrip("/")
 
-if STRIPE_SECRET_KEY:
-    stripe.api_key = STRIPE_SECRET_KEY
-
 LOGGER = logging.getLogger(__name__)
 
 app = FastAPI(
-    title="Study Chatbot API",
+    title="MinhaProvação API",
     version="1.3.0",
-    description="API do StudyPro para chat, provas, simulados e monetização com Stripe.",
+    description="API educacional para provas, simulados e desempenho.",
 )
 
 configure_cors(app)
@@ -141,21 +125,8 @@ app.include_router(legacy_routes_router)
 app.include_router(exams_v2_router, prefix="/v2")
 app.include_router(recommendations_v2_router)
 app.include_router(simulation_library_router)
-app.include_router(chat_router)
-app.include_router(mercado_pago_router)
+app.include_router(study_activity_router)
 app.middleware("http")(timing_middleware)
-
-
-class QuestionInput(BaseModel):
-    question: str = Field(..., min_length=1)
-
-    @field_validator("question")
-    @classmethod
-    def validate_question(cls, value: str) -> str:
-        normalized = value.strip()
-        if not normalized:
-            raise ValueError("A pergunta não pode estar vazia.")
-        return normalized
 
 
 class ExamSubmission(BaseModel):
@@ -244,18 +215,6 @@ class LoginRequest(BaseModel):
     @classmethod
     def normalize_email(cls, value: EmailStr) -> str:
         return str(value).strip().lower()
-
-
-class CheckoutSessionRequest(BaseModel):
-    price_id: str | None = None
-
-    @field_validator("price_id")
-    @classmethod
-    def normalize_price_id(cls, value: str | None) -> str | None:
-        if value is None:
-            return None
-        normalized = value.strip()
-        return normalized or None
 
 
 class SimulationV2CreateRequest(BaseModel):
@@ -460,168 +419,6 @@ def _enforce_simulation_generation_entitlement(
         "user": None,
         "usage": guest_status,
     }
-
-
-def _ensure_stripe_ready() -> None:
-    if not STRIPE_SECRET_KEY:
-        raise HTTPException(
-            status_code=500,
-            detail="STRIPE_SECRET_KEY não configurada no backend.",
-        )
-
-    if not STRIPE_PRICE_ID:
-        raise HTTPException(
-            status_code=500,
-            detail="STRIPE_PRICE_ID não configurada no backend.",
-        )
-
-
-def _get_checkout_price_id(payload: CheckoutSessionRequest | None) -> str:
-    requested_price_id = payload.price_id if payload else None
-
-    if requested_price_id and requested_price_id != STRIPE_PRICE_ID:
-        raise HTTPException(
-            status_code=400,
-            detail="price_id inválido para este ambiente.",
-        )
-
-    return requested_price_id or STRIPE_PRICE_ID
-
-
-def _extract_price_id_from_subscription(subscription: Any) -> str | None:
-    items = subscription.get("items", {}).get("data", []) if subscription else []
-    if not items:
-        return None
-
-    price = items[0].get("price") if isinstance(items[0], dict) else None
-    if not isinstance(price, dict):
-        return None
-
-    price_id = price.get("id")
-    return str(price_id) if price_id else None
-
-
-def _extract_user_id_from_checkout_session(session: Any) -> int | None:
-    client_reference_id = session.get("client_reference_id")
-    if client_reference_id:
-        try:
-            return int(client_reference_id)
-        except (TypeError, ValueError):
-            pass
-
-    metadata = session.get("metadata") or {}
-    raw_user_id = metadata.get("user_id")
-    if raw_user_id:
-        try:
-            return int(raw_user_id)
-        except (TypeError, ValueError):
-            return None
-
-    return None
-
-
-def _activate_user_pro_plan(
-    user_id: int,
-    stripe_customer_id: str | None = None,
-    stripe_subscription_id: str | None = None,
-    stripe_price_id: str | None = None,
-    stripe_checkout_session_id: str | None = None,
-    subscription_status: str = "active",
-    current_period_end: str | None = None,
-) -> dict | None:
-    return update_user_plan(
-        user_id,
-        "pro",
-        subscription_status=subscription_status,
-        current_period_end=current_period_end,
-        stripe_customer_id=stripe_customer_id,
-        stripe_subscription_id=stripe_subscription_id,
-        stripe_price_id=stripe_price_id,
-        stripe_checkout_session_id=stripe_checkout_session_id,
-    )
-
-
-def _sync_user_from_checkout_session(session: Any) -> dict | None:
-    user_id = _extract_user_id_from_checkout_session(session)
-    if user_id is None:
-        raise HTTPException(
-            status_code=400,
-            detail="Sessão Stripe sem user_id válido em client_reference_id/metadata.",
-        )
-
-    stripe_customer_id = session.get("customer")
-    stripe_subscription_id = session.get("subscription")
-    stripe_price_id = None
-    current_period_end_iso = None
-
-    if stripe_subscription_id:
-        subscription = stripe.Subscription.retrieve(stripe_subscription_id)
-        stripe_price_id = _extract_price_id_from_subscription(subscription)
-        current_period_end = subscription.get("current_period_end")
-        if current_period_end:
-            current_period_end_iso = datetime.fromtimestamp(
-                int(current_period_end),
-                tz=UTC,
-            ).isoformat()
-
-    return _activate_user_pro_plan(
-        user_id=user_id,
-        stripe_customer_id=str(stripe_customer_id) if stripe_customer_id else None,
-        stripe_subscription_id=str(stripe_subscription_id)
-        if stripe_subscription_id
-        else None,
-        stripe_price_id=stripe_price_id,
-        stripe_checkout_session_id=str(session.get("id")),
-        subscription_status="active",
-        current_period_end=current_period_end_iso,
-    )
-
-
-def _sync_user_from_subscription(subscription: Any) -> dict | None:
-    stripe_customer_id = subscription.get("customer")
-    user = None
-
-    metadata = subscription.get("metadata") or {}
-    raw_user_id = metadata.get("user_id")
-    if raw_user_id:
-        try:
-            user = get_user_by_id(int(raw_user_id))
-        except (TypeError, ValueError):
-            user = None
-
-    if not user and stripe_customer_id:
-        user = get_user_by_stripe_customer_id(str(stripe_customer_id))
-
-    if not user:
-        raise HTTPException(
-            status_code=404,
-            detail="Usuário não encontrado para a assinatura Stripe recebida.",
-        )
-
-    subscription_status = str(subscription.get("status") or "").lower()
-    price_id = _extract_price_id_from_subscription(subscription)
-    subscription_id = subscription.get("id")
-    current_period_end = subscription.get("current_period_end")
-    current_period_end_iso = (
-        datetime.fromtimestamp(int(current_period_end), tz=UTC).isoformat()
-        if current_period_end
-        else None
-    )
-
-    if subscription_status in {"active", "trialing", "past_due"}:
-        return _activate_user_pro_plan(
-            user_id=user["id"],
-            stripe_customer_id=str(stripe_customer_id) if stripe_customer_id else None,
-            stripe_subscription_id=str(subscription_id) if subscription_id else None,
-            stripe_price_id=price_id,
-            subscription_status=subscription_status,
-            current_period_end=current_period_end_iso,
-        )
-
-    if subscription_status in {"canceled", "unpaid", "incomplete_expired"}:
-        return clear_user_subscription(user["id"])
-
-    return get_user_by_id(user["id"])
 
 
 def _build_dashboard_payload(user: dict) -> dict:
@@ -850,7 +647,7 @@ def startup_event() -> None:
 
 @app.get("/", tags=["health"])
 def read_root() -> dict:
-    return {"message": "Study Chatbot API online"}
+    return {"message": "MinhaProvação API online"}
 
 
 @app.get("/health", tags=["health"])
@@ -1056,142 +853,6 @@ def get_billing_status(authorization: str | None = Header(default=None)) -> dict
     }
 
 
-@app.post("/billing/checkout", tags=["billing"])
-def create_checkout_session(
-    payload: CheckoutSessionRequest | None = None,
-    authorization: str | None = Header(default=None),
-) -> dict:
-    user = _get_current_user_or_401(authorization)
-    _ensure_stripe_ready()
-
-    if _is_pro_user(user):
-        raise HTTPException(status_code=409, detail="Usuário já possui plano PRO ativo.")
-
-    price_id = _get_checkout_price_id(payload)
-
-    try:
-        session = stripe.checkout.Session.create(
-            mode="subscription",
-            line_items=[{"price": price_id, "quantity": 1}],
-            success_url=f"{FRONTEND_BASE_URL}/success?session_id={{CHECKOUT_SESSION_ID}}",
-            cancel_url=f"{FRONTEND_BASE_URL}/pricing?canceled=1",
-            allow_promotion_codes=True,
-            customer_email=user["email"],
-            client_reference_id=str(user["id"]),
-            metadata={
-                "user_id": str(user["id"]),
-                "user_email": user["email"],
-                "target_plan": "pro",
-            },
-            subscription_data={
-                "metadata": {
-                    "user_id": str(user["id"]),
-                    "user_email": user["email"],
-                    "target_plan": "pro",
-                }
-            },
-        )
-    except Exception as exc:  # noqa: BLE001
-        raise HTTPException(
-            status_code=500,
-            detail=f"Erro ao criar sessão de checkout no Stripe: {exc}",
-        ) from exc
-
-    store_checkout_session_for_user(
-        user_id=user["id"],
-        stripe_checkout_session_id=str(session.get("id")),
-        stripe_customer_id=str(session.get("customer")) if session.get("customer") else None,
-        stripe_price_id=price_id,
-    )
-
-    checkout_url = session.get("url")
-    if not checkout_url:
-        raise HTTPException(
-            status_code=500,
-            detail="Stripe não retornou a URL de checkout.",
-        )
-
-    return {
-        "message": "Sessão de checkout criada com sucesso.",
-        "checkout_session_id": session.get("id"),
-        "checkout_url": checkout_url,
-    }
-
-
-@app.post("/billing/webhook", tags=["billing"])
-async def stripe_webhook(request: Request) -> dict:
-    if not STRIPE_SECRET_KEY:
-        raise HTTPException(
-            status_code=500,
-            detail="STRIPE_SECRET_KEY não configurada no backend.",
-        )
-
-    if not STRIPE_WEBHOOK_SECRET:
-        raise HTTPException(
-            status_code=500,
-            detail="STRIPE_WEBHOOK_SECRET não configurada no backend.",
-        )
-
-    payload = await request.body()
-    signature = request.headers.get("stripe-signature")
-
-    if not signature:
-        raise HTTPException(status_code=400, detail="Cabeçalho stripe-signature ausente.")
-
-    try:
-        event = stripe.Webhook.construct_event(
-            payload=payload,
-            sig_header=signature,
-            secret=STRIPE_WEBHOOK_SECRET,
-        )
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail="Payload Stripe inválido.") from exc
-    except stripe.error.SignatureVerificationError as exc:
-        raise HTTPException(status_code=400, detail="Assinatura Stripe inválida.") from exc
-
-    event_id = str(event.get("id"))
-    event_type = str(event.get("type"))
-    LOGGER.info(
-        "stripe.webhook.received",
-        extra={"event_id": event_id, "event_type": event_type},
-    )
-
-    if is_stripe_event_processed(event_id):
-        LOGGER.info(
-            "stripe.webhook.duplicate",
-            extra={"event_id": event_id, "event_type": event_type},
-        )
-        return {"received": True, "duplicate": True}
-
-    data_object = event.get("data", {}).get("object", {})
-
-    if event_type == "checkout.session.completed":
-        payment_status = str(data_object.get("payment_status") or "").lower()
-        checkout_status = str(data_object.get("status") or "").lower()
-
-        if checkout_status == "complete" and payment_status in {"paid", "no_payment_required"}:
-            _sync_user_from_checkout_session(data_object)
-
-    elif event_type in {"customer.subscription.created", "customer.subscription.updated"}:
-        _sync_user_from_subscription(data_object)
-
-    elif event_type == "customer.subscription.deleted":
-        _sync_user_from_subscription(data_object)
-
-    elif event_type == "invoice.paid":
-        subscription_id = data_object.get("subscription")
-        if subscription_id:
-            subscription = stripe.Subscription.retrieve(subscription_id)
-            _sync_user_from_subscription(subscription)
-
-    mark_stripe_event_processed(event_id, event_type)
-    LOGGER.info(
-        "stripe.webhook.processed",
-        extra={"event_id": event_id, "event_type": event_type},
-    )
-    return {"received": True, "event_type": event_type}
-
-
 @app.get("/simulados/entitlement", tags=["simulations"])
 def get_simulation_entitlement(
     request: Request,
@@ -1219,19 +880,6 @@ def get_simulation_entitlement(
             "can_generate_advanced_simulations": False,
             "can_compare_simulados_vs_provas": False,
         },
-    }
-
-
-@app.post("/chat", tags=["chat"])
-def chat(data: QuestionInput) -> dict:
-    result = process_question(data.question)
-    return {
-        "question": data.question,
-        "category": result["category"],
-        "explanation": result["explanation"],
-        "summary": result["summary"],
-        "study_tip": result["study_tip"],
-        "formatted_response": result["formatted_response"],
     }
 
 

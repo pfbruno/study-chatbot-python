@@ -89,3 +89,10 @@ Verificar recuperação do PostgreSQL, confirmar ambiente de hospedagem e execut
 - Smoke test HTTP em https://minhaprovacao-staging.onrender.com: /health retornou ok; /ready retornou ready; /exams retornou catálogo ENEM 2000–2025 e UFRGS/UFSC sem edições; /auth/me sem autenticação retornou 401; /history retornou 410; /openapi.json retornou documento OpenAPI 3.1.0.
 - /docs apresentou timeout no cliente de leitura; interface Swagger e entrega real de e-mails permanecem não validadas. Catálogo ainda precisa de validação de conteúdo e gabaritos. Não foram criadas contas nem enviados e-mails durante o smoke test.
 - Próxima etapa: desacoplar IA, pagamentos e limites comerciais, com testes de regressão e sem alterar produção.
+
+## Fase 2.1 — Isolamento inicial dos módulos opcionais
+- Removidos da API ativa checkout/webhook Stripe e registro do roteador Mercado Pago. Nenhuma assinatura real cancelada, registro financeiro excluído ou configuração externa alterada.
+- Chat, geração de explicações por IA, gamificação e conteúdo gerado não são mais expostos pela API ativa. Código legado preservado no histórico e módulos não ativos; nenhuma exclusão de dados.
+- Atividade e analytics educacional separados em app/study_activity_router.py, mantendo URLs e autenticação.
+- Mantido temporariamente GET /billing/status para compatibilidade de clientes; limites, entitlements e dependências antigas serão revisados separadamente. Não publicar em produção até auditar obrigações comerciais existentes e adaptar frontend.
+- Adicionados testes de regressão para rotas desativadas e preservação dos endpoints educacionais. Resultado da CI ainda não confirmado; homologação não atualizada manualmente.
