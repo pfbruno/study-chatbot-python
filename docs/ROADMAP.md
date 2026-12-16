@@ -96,3 +96,9 @@ Verificar recuperação do PostgreSQL, confirmar ambiente de hospedagem e execut
 - Atividade e analytics educacional separados em app/study_activity_router.py, mantendo URLs e autenticação.
 - Mantido temporariamente GET /billing/status para compatibilidade de clientes; limites, entitlements e dependências antigas serão revisados separadamente. Não publicar em produção até auditar obrigações comerciais existentes e adaptar frontend.
 - Adicionados testes de regressão para rotas desativadas e preservação dos endpoints educacionais. Resultado da CI ainda não confirmado; homologação não atualizada manualmente.
+
+## Fase 2.2 — Acesso educacional gratuito
+- CI da fase 2.1 confirmada: run 49685309791, success.
+- Política de acesso centralizada em app/educational_access.py, sem dependência de cobrança. Status legado preservado com limite nulo e sem créditos cobrados. Rotas de provas/simulados deixam de consultar e atualizar tabelas de créditos; tabelas históricas preservadas.
+- Recursos educacionais avançados disponíveis sem distinção comercial. Estatísticas pessoais e criação persistente de simulados continuam exigindo conta. Analytics agregado de simulados agora exige autenticação; rota estática de analytics de provas ordenada antes da dinâmica.
+- Recomendações determinísticas deixam de truncar resultados por plano. Testes de regressão adicionados; CI desta fase pendente. Frontend ainda possui regras comerciais; limites técnicos/antibuso e persistência completa das tentativas exigem revisão posterior. Nenhum deploy manual ou alteração na produção.

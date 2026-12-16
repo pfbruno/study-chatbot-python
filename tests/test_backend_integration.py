@@ -96,3 +96,43 @@ class BackendIntegrationTests(unittest.TestCase):
         self.assertEqual(self.client.get("/analytics/overview").status_code, 401)
         self.assertEqual(self.client.post("/activity/events", json={"event_type": "question_answered", "module": "study"}).status_code, 401)
         self.assertEqual(self.client.get("/exams").status_code, 200)
+
+    def test_guest_access_has_no_commercial_quota(self):
+        for _ in range(5):
+            response = self.client.get("/simulados/entitlement")
+            self.assertEqual(response.status_code, 200)
+            data = response.json()
+            self.assertFalse(data["authenticated"])
+            self.assertIsNone(data["usage"]["daily_credit_limit"])
+            self.assertTrue(data["usage"]["can_generate"])
+            self.assertTrue(data["entitlements"]["can_generate_advanced_simulations"])
+            self.assertFalse(data["entitlements"]["can_access_advanced_analytics"])
+        self.assertEqual(self.client.get("/v2/exams/analytics/overview").status_code, 401)
+        self.assertEqual(self.client.get("/v2/simulados/1/analytics").status_code, 401)
+
+    def test_free_account_has_same_educational_access(self):
+        user = {"id": 42, "name": "Student", "email": "student@example.com", "plan": "free"}
+        with patch("app.api._get_current_user", return_value=user):
+            response = self.client.get("/simulados/entitlement")
+        self.assertEqual(response.status_code, 200, response.text)
+        data = response.json()
+        self.assertFalse(data["entitlements"]["is_pro"])
+        self.assertTrue(data["entitlements"]["can_access_advanced_analytics"])
+        self.assertTrue(data["entitlements"]["can_generate_advanced_simulations"])
+        self.assertIsNone(data["usage"]["daily_credit_limit"])
+
+    def test_library_submission_does_not_charge_credits(self):
+        payload = {"exam_type": "enem", "question_refs": ["sample"] * 20, "answers": ["A"] * 20}
+        with patch("app.simulation_library_router.submit_library_simulation", return_value={"total_questions": 20}):
+            for _ in range(3):
+                response = self.client.post("/simulados/library/submit", json=payload)
+                self.assertEqual(response.status_code, 200, response.text)
+                self.assertEqual(response.json()["access"]["credits_charged"], 0)
+
+    def test_exam_submission_has_no_credit_gate(self):
+        user = {"id": 42, "name": "Student", "email": "student@example.com", "plan": "free"}
+        result = {"total_questions": 180, "score_percentage": 80.0}
+        with patch("app.exams.routers._current_user_optional", return_value=user), patch("app.exams.routers.submit_exam_sheet", return_value=result), patch("app.exams.routers.record_hook_activity_event_repo"):
+            response = self.client.post("/v2/exams/1/submit", json={"answers": ["A"] * 180})
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()["total_questions"], 180)

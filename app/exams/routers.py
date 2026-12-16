@@ -2,12 +2,6 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Header, HTTPException
 
-from app.credit_limits import (
-    DailyCreditLimitError,
-    consume_user_daily_credits,
-    ensure_user_can_consume_credits,
-    get_answer_credit_cost,
-)
 from app.database import get_hook_recent_events, get_user_by_token
 from app.exams.schemas import ExamSubmitRequest
 from app.exams.service import (
@@ -47,6 +41,47 @@ def get_exam_endpoint(exam_id: int) -> dict:
         return get_exam_details(exam_id)
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.get("/exams/analytics/overview")
+def exams_analytics_overview(
+    authorization: str | None = Header(default=None),
+) -> dict:
+    user = _current_user_optional(authorization)
+    if not user:
+        raise HTTPException(status_code=401, detail="Autenticação obrigatória.")
+
+    analytics = get_user_exam_analytics(int(user["id"]))
+
+    events = get_hook_recent_events(int(user["id"]), days=30)
+
+    exam_scores = [
+        float(event["score_percentage"])
+        for event in events
+        if event["event_type"] == "exam_completed"
+        and event["score_percentage"] is not None
+    ]
+    sim_scores = [
+        float(event["score_percentage"])
+        for event in events
+        if event["event_type"] == "simulation_completed"
+        and event["score_percentage"] is not None
+    ]
+
+    comparison = {
+        "exam_average_score": round(sum(exam_scores) / len(exam_scores), 2)
+        if exam_scores
+        else 0.0,
+        "simulation_average_score": round(sum(sim_scores) / len(sim_scores), 2)
+        if sim_scores
+        else 0.0,
+    }
+
+    return {
+        "premium_locked": False,
+        **analytics,
+        "comparison": comparison,
+    }
 
 
 @router.get("/exams/{source}/{year}")
@@ -89,11 +124,6 @@ def submit_exam(
 ) -> dict:
     try:
         user = _current_user_optional(authorization)
-        credit_cost = get_answer_credit_cost(payload.answers)
-
-        if user:
-            ensure_user_can_consume_credits(user, amount=credit_cost)
-
         result = submit_exam_sheet(
             exam_id,
             payload.answers,
@@ -102,8 +132,6 @@ def submit_exam(
         )
 
         if user:
-            consume_user_daily_credits(user, amount=credit_cost)
-
             record_hook_activity_event_repo(
                 user_id=int(user["id"]),
                 event_type="exam_completed",
@@ -121,8 +149,6 @@ def submit_exam(
         return result
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
-    except DailyCreditLimitError as exc:
-        raise HTTPException(status_code=403, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:  # noqa: BLE001
@@ -138,11 +164,6 @@ def submit_exam_by_source_year(
 ) -> dict:
     try:
         user = _current_user_optional(authorization)
-        credit_cost = get_answer_credit_cost(payload.answers)
-
-        if user:
-            ensure_user_can_consume_credits(user, amount=credit_cost)
-
         result = submit_exam_sheet_by_source_year(
             source=source,
             year=year,
@@ -152,8 +173,6 @@ def submit_exam_by_source_year(
         )
 
         if user:
-            consume_user_daily_credits(user, amount=credit_cost)
-
             record_hook_activity_event_repo(
                 user_id=int(user["id"]),
                 event_type="exam_completed",
@@ -172,8 +191,6 @@ def submit_exam_by_source_year(
         return result
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
-    except DailyCreditLimitError as exc:
-        raise HTTPException(status_code=403, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:  # noqa: BLE001
@@ -191,57 +208,3 @@ def latest_exam_attempt(
 
     attempt = get_exam_latest_attempt(exam_id=exam_id, user_id=int(user["id"]))
     return {"item": attempt}
-
-
-@router.get("/exams/analytics/overview")
-def exams_analytics_overview(
-    authorization: str | None = Header(default=None),
-) -> dict:
-    user = _current_user_optional(authorization)
-    if not user:
-        raise HTTPException(status_code=401, detail="Autenticação obrigatória.")
-
-    analytics = get_user_exam_analytics(int(user["id"]))
-
-    is_pro = str(user.get("plan", "")).lower() == "pro" and str(
-        user.get("subscription_status", "")
-    ).lower() in {"active", "trialing", "past_due"}
-
-    events = get_hook_recent_events(int(user["id"]), days=30)
-
-    exam_scores = [
-        float(event["score_percentage"])
-        for event in events
-        if event["event_type"] == "exam_completed"
-        and event["score_percentage"] is not None
-    ]
-    sim_scores = [
-        float(event["score_percentage"])
-        for event in events
-        if event["event_type"] == "simulation_completed"
-        and event["score_percentage"] is not None
-    ]
-
-    comparison = {
-        "exam_average_score": round(sum(exam_scores) / len(exam_scores), 2)
-        if exam_scores
-        else 0.0,
-        "simulation_average_score": round(sum(sim_scores) / len(sim_scores), 2)
-        if sim_scores
-        else 0.0,
-    }
-
-    if not is_pro:
-        return {
-            "premium_locked": True,
-            "premium_message": "Disponível no Pro: analytics detalhado de provas.",
-            "attempts_count": analytics["attempts_count"],
-            "average_score": analytics["average_score"],
-            "comparison": comparison,
-        }
-
-    return {
-        "premium_locked": False,
-        **analytics,
-        "comparison": comparison,
-    }

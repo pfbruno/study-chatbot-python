@@ -5,16 +5,7 @@ from typing import Literal
 from fastapi import APIRouter, Header, HTTPException, Query, Request
 from pydantic import BaseModel, Field, field_validator
 
-from app.credit_limits import (
-    DailyCreditLimitError,
-    build_guest_daily_credit_status,
-    build_user_daily_credit_status,
-    consume_guest_daily_credits,
-    consume_user_daily_credits,
-    ensure_guest_can_consume_credits,
-    ensure_user_can_consume_credits,
-    get_answer_credit_cost,
-)
+from app.educational_access import educational_usage
 from app.database import (
     get_guest_usage,
     get_user_by_token,
@@ -123,130 +114,13 @@ def _get_current_user_or_401(authorization: str | None) -> dict:
     return user
 
 
-def _is_pro_user(user: dict) -> bool:
-    if str(user.get("plan") or "").lower() != "pro":
-        return False
-
-    subscription_status = str(user.get("subscription_status") or "").lower()
-    if subscription_status in {"active", "trialing", "past_due"}:
-        return True
-
-    current_period_end = _parse_iso_datetime(user.get("current_period_end"))
-    return bool(current_period_end and current_period_end > _now_utc())
-
-
-def _build_entitlements_for_user(user: dict) -> dict:
-    is_pro = _is_pro_user(user)
-    return {
-        "plan": "pro" if is_pro else "free",
-        "is_pro": is_pro,
-        "can_access_advanced_analytics": is_pro,
-        "can_access_critical_questions": is_pro,
-        "can_access_smart_insights": is_pro,
-        "can_generate_advanced_simulations": is_pro,
-        "can_compare_simulados_vs_provas": is_pro,
-    }
-
-
-def _build_guest_key(request: Request) -> str:
-    forwarded_for = request.headers.get("x-forwarded-for", "").strip()
-
-    if forwarded_for:
-        first_ip = forwarded_for.split(",")[0].strip()
-        if first_ip:
-            return f"guest:{first_ip}"
-
-    client_host = request.client.host if request.client else "unknown"
-    user_agent = request.headers.get("user-agent", "").strip()
-    raw = f"{client_host}|{user_agent}"
-    return "guest:" + hashlib.sha256(raw.encode("utf-8")).hexdigest()
-
-
-def _build_plan_status_for_user(user: dict) -> dict:
-    return build_user_daily_credit_status(user, _today_str())
-
-
-def _build_plan_status_for_guest(request: Request) -> dict:
-    return build_guest_daily_credit_status(_build_guest_key(request), _today_str())
-
-
-def _enforce_simulation_generation_entitlement(
-    request: Request,
-    authorization: str | None,
-) -> dict:
+def _study_access(authorization: str | None) -> dict:
     user = _get_current_user(authorization)
-
-    if user:
-        try:
-            status = ensure_user_can_consume_credits(
-                user,
-                _today_str(),
-                amount=1,
-            )
-        except DailyCreditLimitError as exc:
-            raise HTTPException(status_code=403, detail=str(exc)) from exc
-
-        return {
-            "auth_scope": "user",
-            "user": _serialize_user(user),
-            "usage": status,
-        }
-
-    guest_key = _build_guest_key(request)
-
-    try:
-        guest_status = ensure_guest_can_consume_credits(
-            guest_key,
-            _today_str(),
-            amount=1,
-        )
-    except DailyCreditLimitError as exc:
-        raise HTTPException(status_code=403, detail=str(exc)) from exc
-
     return {
-        "auth_scope": "guest",
-        "user": None,
-        "usage": guest_status,
+        "auth_scope": "user" if user else "guest",
+        "user": _serialize_user(user) if user else None,
+        "usage": educational_usage(authenticated=bool(user)),
     }
-
-
-def _consume_answer_credits(
-    request: Request,
-    authorization: str | None,
-    answers: list[str | None],
-) -> dict:
-    credit_cost = get_answer_credit_cost(answers)
-    user = _get_current_user(authorization)
-
-    try:
-        if user:
-            updated_status = consume_user_daily_credits(
-                user,
-                _today_str(),
-                amount=credit_cost,
-            )
-            return {
-                "auth_scope": "user",
-                "user": _serialize_user(user),
-                "usage": updated_status,
-                "credits_charged": credit_cost,
-            }
-
-        guest_key = _build_guest_key(request)
-        updated_guest_status = consume_guest_daily_credits(
-            guest_key,
-            _today_str(),
-            amount=credit_cost,
-        )
-
-        return {
-            "auth_scope": "guest",
-            "user": None,
-            "usage": updated_guest_status,
-            "credits_charged": credit_cost,
-        }
-    except DailyCreditLimitError as exc:
-        raise HTTPException(status_code=403, detail=str(exc)) from exc
 
 
 @router.get("/simulados/library")
@@ -269,7 +143,7 @@ def create_ready_simulation(
     authorization: str | None = Header(default=None),
     exam_type: str = Query(default="enem"),
 ) -> dict:
-    usage_context = _enforce_simulation_generation_entitlement(request, authorization)
+    usage_context = _study_access(authorization)
 
     try:
         simulation = generate_library_simulation(
@@ -304,11 +178,8 @@ def submit_ready_simulation(
             answers=payload.answers,
         )
 
-        access_context = _consume_answer_credits(
-            request=request,
-            authorization=authorization,
-            answers=payload.answers,
-        )
+        access_context = _study_access(authorization)
+        access_context["credits_charged"] = 0
         result["access"] = access_context
 
         user = _get_current_user(authorization)

@@ -15,14 +15,6 @@ from app.database import (
 from app.exams.service import get_recent_exam_attempts, get_user_exam_analytics
 
 
-def is_pro_user(user: dict) -> bool:
-    return str(user.get("plan", "")).lower() == "pro" and str(user.get("subscription_status", "")).lower() in {
-        "active",
-        "trialing",
-        "past_due",
-    }
-
-
 def _avg(values: list[float]) -> float:
     return sum(values) / len(values) if values else 0.0
 
@@ -166,7 +158,6 @@ def build_advanced_next_action(user: dict) -> dict:
 
 def build_guided_review(user: dict) -> dict:
     user_id = int(user["id"])
-    is_pro = is_pro_user(user)
     attempts = get_recent_exam_attempts(user_id, limit=3)
     exam_items = []
     for attempt in attempts:
@@ -175,8 +166,8 @@ def build_guided_review(user: dict) -> dict:
             "exam_id": attempt["exam_id"],
             "title": attempt.get("title"),
             "score_percentage": attempt.get("score_percentage"),
-            "wrong_questions": wrong_items if is_pro else wrong_items[:2],
-            "subject_breakdown": attempt.get("subject_breakdown") if is_pro else (attempt.get("subject_breakdown") or [])[:1],
+            "wrong_questions": wrong_items,
+            "subject_breakdown": attempt.get("subject_breakdown") or [],
         })
 
     sim_critical = []
@@ -184,11 +175,11 @@ def build_guided_review(user: dict) -> dict:
     if simulations:
         analytics = get_simulation_analytics_v2(int(simulations[0]["id"]), period_days=30)
         questions = (analytics or {}).get("questions") or []
-        sim_critical = sorted(questions, key=lambda item: item["correct_rate"])[: (6 if is_pro else 2)]
+        sim_critical = sorted(questions, key=lambda item: item["correct_rate"])[:6]
 
     return {
-        "premium_locked": not is_pro,
-        "premium_message": "Desbloqueie Pro para revisão guiada completa." if not is_pro else None,
+        "premium_locked": False,
+        "premium_message": None,
         "exam_reviews": exam_items,
         "critical_questions": sim_critical,
     }
@@ -198,7 +189,6 @@ def build_daily_missions(user: dict) -> dict:
     user_id = int(user["id"])
     goal = get_hook_daily_goal(user_id)
     insights = build_recommendation_insights(user)
-    is_pro = is_pro_user(user)
 
     missions = [
         {
@@ -231,7 +221,7 @@ def build_daily_missions(user: dict) -> dict:
         },
     ]
 
-    if is_pro and insights.get("weakest_subject"):
+    if insights.get("weakest_subject"):
         missions.append({
             "key": "weak_subject",
             "title": f"Revisar disciplina fraca: {insights['weakest_subject']}",
@@ -251,7 +241,6 @@ def build_daily_missions(user: dict) -> dict:
 
 def build_smart_weekly_summary(user: dict) -> dict:
     user_id = int(user["id"])
-    is_pro = is_pro_user(user)
     current_events = get_hook_recent_events(user_id, days=7)
     previous_events = [event for event in get_hook_recent_events(user_id, days=14) if event["created_at"] < (datetime.now(UTC) - timedelta(days=7)).isoformat()]
 
@@ -299,18 +288,6 @@ def build_smart_weekly_summary(user: dict) -> dict:
         if current["minutes"] < 120 and current["avg_score"] < 65
         else "Boa semana. Mantenha consistência e foque na disciplina mais fraca."
     )
-
-    if not is_pro:
-        return {
-            "premium_locked": True,
-            "summary": {
-                "total_questions": current["total_questions"],
-                "simulations": current["simulations"],
-                "exams": current["exams"],
-                "avg_score": current["avg_score"],
-            },
-            "premium_message": "No Pro você vê evolução semanal inteligente e recomendações avançadas.",
-        }
 
     return {
         "premium_locked": False,

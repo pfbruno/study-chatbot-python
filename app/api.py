@@ -20,14 +20,7 @@ from app.analytics import (
     total_questions,
 )
 from app.study_activity_router import router as study_activity_router
-from app.credit_limits import (
-    DailyCreditLimitError,
-    build_guest_daily_credit_status,
-    build_user_daily_credit_status,
-    ensure_daily_credit_tables,
-    ensure_guest_can_consume_credits,
-    ensure_user_can_consume_credits,
-)
+from app.educational_access import educational_entitlements, educational_usage
 from app.database import (
     connect,
     create_auth_token,
@@ -323,29 +316,8 @@ def _get_current_user_or_401(authorization: str | None) -> dict:
     return user
 
 
-def _is_pro_user(user: dict) -> bool:
-    if str(user.get("plan") or "").lower() != "pro":
-        return False
-
-    subscription_status = str(user.get("subscription_status") or "").lower()
-    if subscription_status in {"active", "trialing", "past_due"}:
-        return True
-
-    current_period_end = _parse_iso_datetime(user.get("current_period_end"))
-    return bool(current_period_end and current_period_end > _now_utc())
-
-
 def _build_entitlements_for_user(user: dict) -> dict:
-    is_pro = _is_pro_user(user)
-    return {
-        "plan": "pro" if is_pro else "free",
-        "is_pro": is_pro,
-        "can_access_advanced_analytics": is_pro,
-        "can_access_critical_questions": is_pro,
-        "can_access_smart_insights": is_pro,
-        "can_generate_advanced_simulations": is_pro,
-        "can_compare_simulados_vs_provas": is_pro,
-    }
+    return educational_entitlements(authenticated=True)
 
 
 def _build_hook_status(user: dict) -> dict:
@@ -359,26 +331,12 @@ def _build_hook_status(user: dict) -> dict:
     }
 
 
-def _build_guest_key(request: Request) -> str:
-    forwarded_for = request.headers.get("x-forwarded-for", "").strip()
-
-    if forwarded_for:
-        first_ip = forwarded_for.split(",")[0].strip()
-        if first_ip:
-            return f"guest:{first_ip}"
-
-    client_host = request.client.host if request.client else "unknown"
-    user_agent = request.headers.get("user-agent", "").strip()
-    raw = f"{client_host}|{user_agent}"
-    return "guest:" + hashlib.sha256(raw.encode("utf-8")).hexdigest()
-
-
 def _build_plan_status_for_user(user: dict) -> dict:
-    return build_user_daily_credit_status(user, _today_str())
+    return educational_usage(authenticated=True)
 
 
 def _build_plan_status_for_guest(request: Request) -> dict:
-    return build_guest_daily_credit_status(_build_guest_key(request), _today_str())
+    return educational_usage(authenticated=False)
 
 
 def _enforce_simulation_generation_entitlement(
@@ -386,38 +344,10 @@ def _enforce_simulation_generation_entitlement(
     authorization: str | None,
 ) -> dict:
     user = _get_current_user(authorization)
-
-    if user:
-        try:
-            status = ensure_user_can_consume_credits(
-                user,
-                _today_str(),
-                amount=1,
-            )
-        except DailyCreditLimitError as exc:
-            raise HTTPException(status_code=403, detail=str(exc)) from exc
-
-        return {
-            "auth_scope": "user",
-            "user": _serialize_user(user),
-            "usage": status,
-        }
-
-    guest_key = _build_guest_key(request)
-
-    try:
-        guest_status = ensure_guest_can_consume_credits(
-            guest_key,
-            _today_str(),
-            amount=1,
-        )
-    except DailyCreditLimitError as exc:
-        raise HTTPException(status_code=403, detail=str(exc)) from exc
-
     return {
-        "auth_scope": "guest",
-        "user": None,
-        "usage": guest_status,
+        "auth_scope": "user" if user else "guest",
+        "user": _serialize_user(user) if user else None,
+        "usage": educational_usage(authenticated=bool(user)),
     }
 
 
@@ -632,7 +562,6 @@ def startup_event() -> None:
     try:
         LOGGER.info("startup.begin", extra={"db_path": get_db_path()})
         create_table()
-        ensure_daily_credit_tables()
         _ensure_email_verification_tables()
         cleaned_tokens = cleanup_expired_auth_tokens()
         create_exam_tables()
@@ -871,15 +800,7 @@ def get_simulation_entitlement(
         "authenticated": False,
         "user": None,
         "usage": _build_plan_status_for_guest(request),
-        "entitlements": {
-            "plan": "guest",
-            "is_pro": False,
-            "can_access_advanced_analytics": False,
-            "can_access_critical_questions": False,
-            "can_access_smart_insights": False,
-            "can_generate_advanced_simulations": False,
-            "can_compare_simulados_vs_provas": False,
-        },
+        "entitlements": educational_entitlements(authenticated=False),
     }
 
 
@@ -1015,17 +936,6 @@ def create_advanced_simulation(
     authorization: str | None = Header(default=None),
 ) -> dict:
     user = _get_current_user_or_401(authorization)
-    entitlements = _build_entitlements_for_user(user)
-
-    if (
-        not entitlements["can_generate_advanced_simulations"]
-        and payload.question_count > 30
-    ):
-        raise HTTPException(
-            status_code=403,
-            detail="Disponível no PRO: simulados avançados com mais de 30 questões.",
-        )
-
     created = create_simulation_v2(
         owner_user_id=user["id"],
         title=payload.title.strip(),
@@ -1095,6 +1005,7 @@ def get_advanced_simulation_analytics(
     subject: str | None = None,
     authorization: str | None = Header(default=None),
 ) -> dict:
+    _get_current_user_or_401(authorization)
     analytics = get_simulation_analytics_v2(
         simulation_id=simulation_id,
         period_days=period_days,
@@ -1103,42 +1014,14 @@ def get_advanced_simulation_analytics(
     if not analytics:
         raise HTTPException(status_code=404, detail="Simulado não encontrado.")
 
-    user = _get_current_user(authorization)
-    if not user:
-        return {
-            **analytics,
-            "premium_locked": True,
-            "premium_message": "Disponível no Pro: analytics avançado completo.",
-            "allowed_features": {
-                "advanced_analytics": False,
-                "critical_questions": False,
-                "smart_insights": False,
-            },
-            "questions": [],
-        }
-
-    entitlements = _build_entitlements_for_user(user)
-    if entitlements["can_access_advanced_analytics"]:
-        return {
-            **analytics,
-            "premium_locked": False,
-            "allowed_features": {
-                "advanced_analytics": True,
-                "critical_questions": True,
-                "smart_insights": True,
-            },
-        }
-
     return {
         **analytics,
-        "premium_locked": True,
-        "premium_message": "Disponível no Pro: analytics avançado completo.",
+        "premium_locked": False,
         "allowed_features": {
-            "advanced_analytics": False,
-            "critical_questions": False,
-            "smart_insights": False,
+            "advanced_analytics": True,
+            "critical_questions": True,
+            "smart_insights": True,
         },
-        "questions": analytics.get("questions", [])[:3],
     }
 
 
@@ -1156,6 +1039,7 @@ def _build_critical_questions_for_user(
         }
 
     simulation_id = int(simulations[0]["id"])
+    _get_current_user_or_401(authorization)
     analytics = get_simulation_analytics_v2(
         simulation_id=simulation_id,
         period_days=period_days,
@@ -1281,20 +1165,8 @@ def get_hook_critical_questions(
     period_days: int = 30,
 ) -> dict:
     user = _get_current_user_or_401(authorization)
-    entitlements = _build_entitlements_for_user(user)
     critical = _build_critical_questions_for_user(user, period_days=period_days)
-
-    if entitlements["can_access_critical_questions"]:
-        return {"premium_locked": False, **critical}
-
-    return {
-        "premium_locked": True,
-        "premium_message": "Disponível no Pro: questões críticas completas.",
-        "source_simulation_id": critical["source_simulation_id"],
-        "most_wrong": critical["most_wrong"][:2],
-        "slowest": critical["slowest"][:2],
-        "hard": critical["hard"][:2],
-    }
+    return {"premium_locked": False, **critical}
 
 
 @app.get("/v2/hook/weekly-summary", tags=["hook"])
@@ -1360,20 +1232,6 @@ def get_hook_weekly_summary(
         if worst_subject
         else "Conclua pelo menos um simulado e uma prova para personalizar seu plano."
     )
-
-    if not entitlements["can_compare_simulados_vs_provas"]:
-        return {
-            "premium_locked": True,
-            "summary": {
-                "total_questions": total_questions_answered,
-                "simulations_completed": simulations,
-                "exams_completed": exams,
-                "average_accuracy": round(avg_score, 1),
-                "week_streak": streak["current_streak"],
-                "recommendation": recommendation,
-            },
-            "premium_message": "Disponível no Pro: resumo semanal completo.",
-        }
 
     return {
         "premium_locked": False,
