@@ -24,11 +24,6 @@ export default function DashboardPage() {
           )
         })}
       </section>
-      {!user && <section className="rounded-3xl border border-white/10 p-5">
-        <h2 className="text-lg font-semibold">Sua conta é opcional</h2>
-        <p className="mt-2 text-sm text-slate-300">Estude gratuitamente ou crie uma conta para acompanhar o desempenho registrado.</p>
-        <Link href="/register" className="mt-4 inline-flex rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white">Criar conta</Link>
-      </section>}
     </div>
   )
 }
